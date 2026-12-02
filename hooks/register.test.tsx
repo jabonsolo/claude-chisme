@@ -2,6 +2,7 @@ import { expect, test } from 'claude-code/testing'
 import type { TestBody } from 'claude-code/testing'
 
 import { bubbleWidth } from './layout'
+import { measureText, splitSegments } from './segments'
 import { toolSummary } from './summary'
 
 const USER = {
@@ -213,4 +214,50 @@ test('a tool summary is one trimmed line', () => {
   expect(toolSummary({ file_path: 'x'.repeat(20) }, 5)).toBe('xxxx…')
   expect(toolSummary({ other: 1 }, 40)).toBe('')
   expect(toolSummary(null, 40)).toBe('')
+})
+
+test('a reply splits into markdown and fenced code', () => {
+  const text = 'Look:\n\n```TS\nconst a = 1\nconst b = 2\n```\nDone.'
+
+  expect(splitSegments(text)).toEqual([
+    { kind: 'markdown', text: 'Look:\n' },
+    { kind: 'code', language: 'ts', source: 'const a = 1\nconst b = 2' },
+    { kind: 'markdown', text: 'Done.' },
+  ])
+})
+
+test('a fence keeps shorter or other fences inside it', () => {
+  const text = '````md\n```js\nx\n```\n````'
+
+  expect(splitSegments(text)).toEqual([
+    { kind: 'code', language: 'md', source: '```js\nx\n```' },
+  ])
+})
+
+test('an unclosed fence runs to the end, a bare fence has no language', () => {
+  expect(splitSegments('~~~\nplain\nmore')).toEqual([
+    { kind: 'code', language: '', source: 'plain\nmore' },
+  ])
+})
+
+test('code lines are measured with room for the gutter', () => {
+  const measured = measureText(splitSegments('```\nab\n```'))
+
+  expect(measured).toBe(`${' '.repeat(6)}ab`)
+})
+
+test('a code block in a reply draws as numbered, highlighted code', async ($, on) => {
+  engineDraws(on)
+  const ui = await $.ui.mount({
+    ...ASSISTANT,
+    props: { text: 'Here:\n```ts\nconst a = 1\n```', isFirstOfReply: true },
+  })
+
+  const code = await ui.find({ type: 'Code' })
+  expect(code?.props).toMatchObject({
+    source: 'const a = 1',
+    language: 'ts',
+    startLine: 1,
+  })
+  await ui.unmount()
 })

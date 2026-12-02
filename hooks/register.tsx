@@ -2,8 +2,11 @@ import { atom, read, update } from 'claude-code'
 import type { Register } from 'claude-code'
 
 import { ASSISTANT_SHARE, USER_SHARE, bubbleWidth } from './layout'
+import { measureText, splitSegments } from './segments'
 import { toolSummary } from './summary'
 
+// Background behind code blocks in Claude's bubbles (VS Code dark gray).
+const CODE_BACKGROUND = '#1e1e1e'
 const USER_LABEL = 'You'
 const ASSISTANT_LABEL = 'Claude'
 const DEFAULT_COLUMNS = 80
@@ -52,7 +55,7 @@ export const register: Register = on => {
             borderColor="suggestion"
             paddingX={1}
           >
-            <Text color="suggestion" bold>
+            <Text color="suggestion" weight="bold">
               {USER_LABEL}
             </Text>
             <Text>{e.props.text}</Text>
@@ -60,7 +63,7 @@ export const register: Register = on => {
         </Box>
       )
     },
-  ).catch(($, e, next) => next(e))
+  ).catch((_, e, next) => next(e))
 
   on(
     'ui.render',
@@ -70,10 +73,11 @@ export const register: Register = on => {
         return next(e)
       }
 
-      const { Box, Markdown, Text } = $.ui.resolve(e)
+      const { Box, Code, Markdown, Text } = $.ui.resolve(e)
       const columns = e.viewport?.columns
+      const segments = splitSegments(e.props.text)
       const width = bubbleWidth(
-        e.props.text,
+        measureText(segments),
         ASSISTANT_LABEL,
         columns,
         ASSISTANT_SHARE,
@@ -89,15 +93,32 @@ export const register: Register = on => {
           marginTop={e.props.isFirstOfReply ? 1 : 0}
         >
           {e.props.isFirstOfReply ? (
-            <Text color="claude" bold>
+            <Text color="claude" weight="bold">
               {ASSISTANT_LABEL}
             </Text>
           ) : null}
-          <Markdown text={e.props.text} />
+          {segments.map(segment =>
+            segment.kind === 'markdown' ? (
+              <Markdown text={segment.text} />
+            ) : (
+              <Box
+                flexDirection="column"
+                backgroundColor={CODE_BACKGROUND}
+                paddingX={1}
+                marginY={1}
+              >
+                <Code
+                  source={segment.source}
+                  language={segment.language === '' ? undefined : segment.language}
+                  startLine={1}
+                />
+              </Box>
+            ),
+          )}
         </Box>
       )
     },
-  ).catch(($, e, next) => next(e))
+  ).catch((_, e, next) => next(e))
 
   on(
     'ui.render',
@@ -112,7 +133,7 @@ export const register: Register = on => {
 
       return next({ ...e, props: { ...e.props, message } })
     },
-  ).catch(($, e, next) => next(e))
+  ).catch((_, e, next) => next(e))
 
   on(
     'ui.render',
@@ -138,7 +159,7 @@ export const register: Register = on => {
         </Text>
       )
     },
-  ).catch(($, e, next) => next(e))
+  ).catch((_, e, next) => next(e))
 
   on(
     'ui.render',
@@ -155,5 +176,5 @@ export const register: Register = on => {
 
       return <Box />
     },
-  ).catch(($, e, next) => next(e))
+  ).catch((_, e, next) => next(e))
 }
