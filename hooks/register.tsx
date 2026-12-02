@@ -69,17 +69,27 @@ const bubble = ({ Box, Text }: Table, args: BubbleArgs) => {
       )}
     </Box>
   )
+  // A depth edge one cell left and one row down, in the bubble's own fill, so
+  // the bubble reads as a raised box. The wrapper is sized exactly, so the
+  // strips can't stretch past the bubble.
+  const raised = (
+    <Box flexDirection="column" width={width + 1} paddingLeft={1} paddingBottom={1} flexShrink={0}>
+      {card}
+      <Box position="absolute" top={1} bottom={0} left={0} width={1} backgroundColor={speaker.fill} />
+      <Box position="absolute" bottom={0} left={0} width={width} height={1} backgroundColor={speaker.fill} />
+    </Box>
+  )
 
   return side === 'right' ? (
     <Box flexDirection="row" justifyContent="flex-end" width={chatWidth}>
-      {card}
+      {raised}
       <Box width={1} />
       {gutter}
     </Box>
   ) : (
     <Box flexDirection="row">
       {gutter}
-      {card}
+      {raised}
     </Box>
   )
 }
