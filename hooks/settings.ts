@@ -10,6 +10,8 @@ export type Settings = {
   /** Columns the chat may use; 0 uses the whole terminal. */
   maxWidth: number
   userSide: 'left' | 'right'
+  /** Lines a message bubble shows before folding; 0 never folds. */
+  foldLines: number
 }
 
 export const DEFAULTS: Settings = {
@@ -19,6 +21,7 @@ export const DEFAULTS: Settings = {
   codeBackground: '#3a3f4b',
   maxWidth: 0,
   userSide: 'right',
+  foldLines: 15,
 }
 
 const MIN_WIDTH = 40
@@ -37,6 +40,12 @@ const width = (options: PluginOptions): number => {
   }
 
   return Math.max(MIN_WIDTH, Math.floor(value))
+}
+
+const lines = (options: PluginOptions): number => {
+  const value = Number(options.foldLines ?? DEFAULTS.foldLines)
+
+  return Number.isFinite(value) && value > 0 ? Math.floor(value) : 0
 }
 
 /** The mod's options from /config, with defaults for anything unset or invalid. */
@@ -59,4 +68,5 @@ export const readSettings = (options: PluginOptions): Settings => ({
   codeBackground: text(options, 'codeBackground', DEFAULTS.codeBackground),
   maxWidth: width(options),
   userSide: options.userSide === 'left' ? 'left' : 'right',
+  foldLines: lines(options),
 })

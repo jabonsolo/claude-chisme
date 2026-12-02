@@ -1,7 +1,7 @@
 import { atom, read, update } from 'claude-code'
 import type { Elements, Register, RenderChildren } from 'claude-code'
 
-import { formatClock, formatDuration } from './format'
+import { foldText, formatClock, formatDuration } from './format'
 import {
   ASSISTANT_SHARE,
   AVATAR_COLUMNS,
@@ -148,16 +148,20 @@ export const register: Register = (on, options) => {
       const speaker = isOwnPrompt ? settings.user : settings.agent
       const label = isOwnPrompt ? USER_LABEL : (from?.name ?? AGENT_LABEL)
       const side = isOwnPrompt ? settings.userSide : 'left'
-      const width = bubbleWidth(e.props.text, label, chatWidth, USER_SHARE)
+      const folded = foldText(e.props.text, settings.foldLines)
+      const width = bubbleWidth(folded.text, label, chatWidth, USER_SHARE)
+      const body = [
+        <table.Text maxLines={settings.foldLines > 0 ? settings.foldLines : undefined}>
+          {folded.text}
+        </table.Text>,
+        folded.hiddenLines > 0 ? (
+          <table.Text dimColor>
+            … +{folded.hiddenLines} lines (ctrl+o to see all)
+          </table.Text>
+        ) : null,
+      ]
 
-      return bubble(table, {
-        speaker,
-        label,
-        width,
-        side,
-        chatWidth,
-        body: <table.Text>{e.props.text}</table.Text>,
-      })
+      return bubble(table, { speaker, label, width, side, chatWidth, body })
     },
   ).catch((_, e, next) => next(e))
 

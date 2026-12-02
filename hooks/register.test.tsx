@@ -1,7 +1,7 @@
 import { expect, mock, test } from 'claude-code/testing'
 import type { TestBody } from 'claude-code/testing'
 
-import { formatClock, formatDuration } from './format'
+import { foldText, formatClock, formatDuration } from './format'
 import { bubbleWidth, chatColumns } from './layout'
 import { DEFAULTS, readSettings } from './settings'
 import { measureText, splitSegments } from './segments'
@@ -394,4 +394,28 @@ test('times and durations read as Claude Code writes them', () => {
   expect(formatDuration(2000)).toBe('2s')
   expect(formatDuration(64_000)).toBe('1m 4s')
   expect(formatDuration(3_720_000)).toBe('1h 2m')
+})
+
+test('a long message folds after the set number of lines', () => {
+  const text = Array.from({ length: 20 }, (_, i) => `line ${i + 1}`).join('\n')
+
+  expect(foldText(text, 15)).toEqual({
+    text: Array.from({ length: 15 }, (_, i) => `line ${i + 1}`).join('\n'),
+    hiddenLines: 5,
+  })
+  expect(foldText(text, 0)).toEqual({ text, hiddenLines: 0 })
+  expect(foldText('short', 15)).toEqual({ text: 'short', hiddenLines: 0 })
+  expect(readSettings({ foldLines: 0 }).foldLines).toBe(0)
+  expect(readSettings({}).foldLines).toBe(15)
+})
+
+test('a long paste in your bubble shows how much is folded', async ($, on) => {
+  engineDraws(on)
+  const text = Array.from({ length: 40 }, (_, i) => `log ${i + 1}`).join('\n')
+  const ui = await $.ui.mount({ ...USER, props: { ...USER.props, text } })
+
+  expect((await ui.find({ type: 'Text', text: /^…/ }))?.text).toBe(
+    '… +25 lines (ctrl+o to see all)',
+  )
+  await ui.unmount()
 })

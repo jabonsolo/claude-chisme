@@ -2,6 +2,22 @@ const MS_PER_SECOND = 1000
 const SECONDS_PER_MINUTE = 60
 const MINUTES_PER_HOUR = 60
 
+export type Folded = { text: string; hiddenLines: number }
+
+/** Keeps the first `maxLines` lines of a long message; 0 keeps all of it. */
+export const foldText = (text: string, maxLines: number): Folded => {
+  const lines = text.split('\n')
+
+  if (maxLines <= 0 || lines.length <= maxLines) {
+    return { text, hiddenLines: 0 }
+  }
+
+  return {
+    text: lines.slice(0, maxLines).join('\n'),
+    hiddenLines: lines.length - maxLines,
+  }
+}
+
 /** "10:11 AM", matching the clock Claude Code shows on its turn line. */
 export const formatClock = (epochMs: number): string => {
   const date = new Date(epochMs)

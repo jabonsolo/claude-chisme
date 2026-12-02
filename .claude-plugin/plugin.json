@@ -1,6 +1,6 @@
 {
   "name": "chat-bubbles",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Draws the terminal transcript as a messenger-style chat with speech bubbles",
   "types": "./types/index.d.ts",
   "userConfig": {
@@ -9,13 +9,22 @@
       "title": "Your side",
       "description": "Which side your bubbles sit on.",
       "default": "right",
-      "options": ["right", "left"]
+      "options": [
+        "right",
+        "left"
+      ]
     },
     "maxWidth": {
       "type": "number",
       "title": "Chat width",
       "description": "Columns the chat may use, from 40 up; 0 uses the whole terminal.",
       "default": 0
+    },
+    "foldLines": {
+      "type": "number",
+      "title": "Fold long messages",
+      "description": "Lines a message bubble shows before folding the rest (ctrl+o shows all); 0 never folds.",
+      "default": 15
     },
     "userColor": {
       "type": "string",
