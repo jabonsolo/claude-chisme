@@ -6,6 +6,7 @@ import {
   ASSISTANT_SHARE,
   AVATAR_COLUMNS,
   USER_SHARE,
+  borderLabel,
   bubbleWidth,
   chatColumns,
 } from './layout'
@@ -38,29 +39,34 @@ type BubbleArgs = {
   body: RenderChildren
 }
 
-/** A filled, bordered bubble with the speaker's avatar on its outer side. */
+/**
+ * A filled, bordered bubble. The speaker's avatar and name sit in its top
+ * border: the Box API has no per-side border, and a bordered Box paints its
+ * border over its own children, so the label is an absolute sibling drawn
+ * after the bordered Box, on its top row just past the corner.
+ */
 const bubble = ({ Box, Text }: Table, args: BubbleArgs) => {
   const { speaker, label, width, side, chatWidth, body } = args
-  const avatar = (
-    <Box width={AVATAR_COLUMNS} flexShrink={0}>
-      <Text color={speaker.color}>{label === null ? ' ' : speaker.avatar}</Text>
-    </Box>
-  )
+  const gutter = <Box width={AVATAR_COLUMNS} flexShrink={0} />
   const card = (
-    <Box
-      flexDirection="column"
-      width={width}
-      borderStyle="round"
-      borderColor={speaker.color}
-      backgroundColor={speaker.fill}
-      paddingX={1}
-    >
+    <Box flexDirection="column" width={width} flexShrink={0}>
+      <Box
+        flexDirection="column"
+        width={width}
+        borderStyle="round"
+        borderColor={speaker.color}
+        backgroundColor={speaker.fill}
+        paddingX={1}
+      >
+        {body}
+      </Box>
       {label === null ? null : (
-        <Text color={speaker.color} weight="bold">
-          {label}
-        </Text>
+        <Box position="absolute" top={0} left={1} height={1}>
+          <Text color={speaker.color} weight="bold">
+            {borderLabel(speaker.avatar, label, width)}
+          </Text>
+        </Box>
       )}
-      {body}
     </Box>
   )
 
@@ -68,11 +74,11 @@ const bubble = ({ Box, Text }: Table, args: BubbleArgs) => {
     <Box flexDirection="row" justifyContent="flex-end" width={chatWidth}>
       {card}
       <Box width={1} />
-      {avatar}
+      {gutter}
     </Box>
   ) : (
     <Box flexDirection="row">
-      {avatar}
+      {gutter}
       {card}
     </Box>
   )

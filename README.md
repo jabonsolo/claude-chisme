@@ -4,8 +4,9 @@ A Claude Code mod that draws the terminal transcript as a messenger-style chat.
 
 ## What it does
 
+- Every bubble carries its label in its top border, card style, right after the corner: avatar and name in the speaker's colour, bold, then the border (`╭✻ Claude ───╮`). A name too long for the bubble is cut with `…`. The two columns beside the bubble stay blank.
 - Your prompts: right-aligned bubbles labelled **You** with a `◉` avatar.
-- Claude's replies: left-aligned bubbles labelled **Claude** with a `✻` avatar. A reply split by tool calls draws one bubble per part; only the first carries the name.
+- Claude's replies: left-aligned bubbles labelled **Claude** with a `✻` avatar. A reply split by tool calls draws one bubble per part; only the first carries the label; the others have a plain top border.
 - Code blocks in replies: syntax highlighted on their own background, with line numbers.
 - Subagents and teammates: a finished subagent call, and a message from another agent or session, draw as `◆` bubbles under the agent's name.
 - Tool calls: a finished call is one dim line (`⚙ Bash · npm test`) and its output is hidden. Running, failed and interrupted calls keep the normal row, and Edit/Write diffs stay visible.

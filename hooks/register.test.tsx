@@ -2,7 +2,7 @@ import { expect, mock, test } from 'claude-code/testing'
 import type { TestBody } from 'claude-code/testing'
 
 import { foldText, formatClock, formatDuration } from './format'
-import { bubbleWidth, chatColumns } from './layout'
+import { borderLabel, bubbleWidth, chatColumns } from './layout'
 import { DEFAULTS, readSettings } from './settings'
 import { measureText, splitSegments } from './segments'
 import { toolSummary } from './summary'
@@ -40,7 +40,7 @@ test('your prompt draws as a labelled bubble', async ($, on) => {
   engineDraws(on)
   const ui = await $.ui.mount(USER)
 
-  expect((await ui.find({ type: 'Text', text: /^You$/ }))?.text).toBe('You')
+  expect((await ui.find({ type: 'Text', text: /^◉ You $/ }))?.text).toBe('◉ You ')
   expect((await ui.find({ type: 'Text', text: /fix the CI/ }))?.text).toBe(
     'fix the CI job',
   )
@@ -73,7 +73,7 @@ test('the first block of a reply carries the Claude label', async ($, on) => {
   engineDraws(on)
   const ui = await $.ui.mount(ASSISTANT)
 
-  expect(await ui.find({ type: 'Text', text: /^Claude$/ })).toBeTruthy()
+  expect(await ui.find({ type: 'Text', text: /^✻ Claude $/ })).toBeTruthy()
   await ui.unmount()
 })
 
@@ -84,7 +84,7 @@ test('a later block of a reply has no label', async ($, on) => {
     props: { ...ASSISTANT.props, isFirstOfReply: false },
   })
 
-  expect(await ui.find({ type: 'Text', text: /^Claude$/ })).toBeFalsy()
+  expect(await ui.find({ type: 'Text', text: /Claude/ })).toBeFalsy()
   await ui.unmount()
 })
 
@@ -92,6 +92,32 @@ test('bubbles hug short text and cap long text', () => {
   expect(bubbleWidth('hi', 'You', 100, 0.7)).toBe(12)
   expect(bubbleWidth('x'.repeat(500), 'You', 100, 0.7)).toBe(68)
   expect(bubbleWidth('x'.repeat(500), 'You', undefined, 0.7)).toBe(54)
+})
+
+test('the border label fits between the corners at every width', () => {
+  expect(borderLabel('✻', 'Claude', 30)).toBe('✻ Claude ')
+  // corners and one dash stay free: label text is at most width - 4
+  expect(borderLabel('✻', 'Claude', 12)).toBe('✻ Claude ')
+  expect(borderLabel('✻', 'Claude', 11)).toBe('✻ Clau… ')
+  for (let width = 0; width <= 40; width += 1) {
+    const label = borderLabel('◆', 'elves-review:bug', width)
+
+    expect(label.length + 2).toBeLessThanOrEqual(Math.max(width - 1, 2))
+  }
+})
+
+test('a long border label is cut with an ellipsis', () => {
+  expect(borderLabel('◆', 'elves-review:synthesizer', 16)).toBe('◆ elves-rev… ')
+})
+
+test('a bubble too narrow for a label draws none', () => {
+  expect(borderLabel('✻', 'Claude', 5)).toBe('')
+  expect(borderLabel('✻', 'Claude', 0)).toBe('')
+})
+
+test('bubbles are wide enough for their label in the border', () => {
+  expect(bubbleWidth('hi', 'elves-review:bug', 100, 0.7)).toBe(22)
+  expect(borderLabel('◆', 'elves-review:bug', 22)).toBe('◆ elves-review:bug ')
 })
 
 const TOOL_USE = {
@@ -281,14 +307,14 @@ const runChat = ($: Parameters<TestBody>[0], args: string) =>
     presentation: { isFullscreen: false, columns: 100 },
   })
 
-test('your bubble carries your avatar, Claude\'s carries Claude\'s', async ($, on) => {
+test('your label carries your avatar, Claude\'s carries Claude\'s', async ($, on) => {
   engineDraws(on)
   const user = await $.ui.mount(USER)
-  expect(await user.find({ type: 'Text', text: /^◉$/ })).toBeTruthy()
+  expect(await user.find({ type: 'Text', text: /^◉ You $/ })).toBeTruthy()
   await user.unmount()
 
   const claude = await $.ui.mount(ASSISTANT)
-  expect(await claude.find({ type: 'Text', text: /^✻$/ })).toBeTruthy()
+  expect(await claude.find({ type: 'Text', text: /^✻ Claude $/ })).toBeTruthy()
   await claude.unmount()
 })
 
@@ -304,8 +330,7 @@ test('a teammate message draws as a bubble with its name', async ($, on) => {
     },
   })
 
-  expect(await ui.find({ type: 'Text', text: /^reviewer$/ })).toBeTruthy()
-  expect(await ui.find({ type: 'Text', text: /^◆$/ })).toBeTruthy()
+  expect(await ui.find({ type: 'Text', text: /^◆ reviewer $/ })).toBeTruthy()
   await ui.unmount()
 })
 
@@ -320,7 +345,7 @@ test('a finished subagent call draws as an agent bubble', async ($, on) => {
     },
   })
 
-  expect(await ui.find({ type: 'Text', text: /^Explore$/ })).toBeTruthy()
+  expect(await ui.find({ type: 'Text', text: /^◆ Explore $/ })).toBeTruthy()
   expect(
     (await ui.find({ type: 'Text', text: /Find the CI/ }))?.text,
   ).toBe('Find the CI config  ✓ done')
