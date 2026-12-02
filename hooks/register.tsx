@@ -1,67 +1,163 @@
 import { atom, read, update } from 'claude-code'
-import type { Register } from 'claude-code'
+import type { Elements, Register, RenderChildren } from 'claude-code'
 
-import { ASSISTANT_SHARE, USER_SHARE, bubbleWidth } from './layout'
+import { formatClock, formatDuration } from './format'
+import {
+  ASSISTANT_SHARE,
+  AVATAR_COLUMNS,
+  USER_SHARE,
+  bubbleWidth,
+  chatColumns,
+} from './layout'
 import { measureText, splitSegments } from './segments'
+import { readSettings } from './settings'
+import type { Speaker } from './settings'
 import { toolSummary } from './summary'
 
-// Background behind code blocks in Claude's bubbles: lighter than Ghostty's #282c34.
-const CODE_BACKGROUND = '#3a3f4b'
 const USER_LABEL = 'You'
 const ASSISTANT_LABEL = 'Claude'
+const AGENT_LABEL = 'Agent'
 const DEFAULT_COLUMNS = 80
+// Rows drawn this soon after a (re)load are old turns: their end time is unknown.
+const LOAD_SETTLE_MS = 5000
 // Results that carry what a person reviews (diffs) stay visible.
 const KEPT_RESULTS = new Set(['Edit', 'Write', 'MultiEdit', 'NotebookEdit'])
+const AGENT_TOOLS = new Set(['Agent', 'Task'])
+const USAGE = 'Usage: /chat [on|off]. With no argument it toggles the chat view.'
 
 const isOff = atom({ plugin: 'chat-bubbles', key: 'isOff' } as const, false)
 
-export const register: Register = on => {
+type Table = Elements['terminal']
+
+type BubbleArgs = {
+  speaker: Speaker
+  label: string | null
+  width: number
+  side: 'left' | 'right'
+  chatWidth: number
+  body: RenderChildren
+}
+
+/** A filled, bordered bubble with the speaker's avatar on its outer side. */
+const bubble = ({ Box, Text }: Table, args: BubbleArgs) => {
+  const { speaker, label, width, side, chatWidth, body } = args
+  const avatar = (
+    <Box width={AVATAR_COLUMNS} flexShrink={0}>
+      <Text color={speaker.color}>{label === null ? ' ' : speaker.avatar}</Text>
+    </Box>
+  )
+  const card = (
+    <Box
+      flexDirection="column"
+      width={width}
+      borderStyle="round"
+      borderColor={speaker.color}
+      backgroundColor={speaker.fill}
+      paddingX={1}
+    >
+      {label === null ? null : (
+        <Text color={speaker.color} weight="bold">
+          {label}
+        </Text>
+      )}
+      {body}
+    </Box>
+  )
+
+  return side === 'right' ? (
+    <Box flexDirection="row" justifyContent="flex-end" width={chatWidth}>
+      {card}
+      <Box width={1} />
+      {avatar}
+    </Box>
+  ) : (
+    <Box flexDirection="row">
+      {avatar}
+      {card}
+    </Box>
+  )
+}
+
+const asRecord = (input: unknown): Record<string, unknown> =>
+  typeof input === 'object' && input !== null
+    ? (input as Record<string, unknown>)
+    : {}
+
+const parseToggle = (args: string): boolean | 'usage' | null => {
+  const word = args.trim().toLowerCase()
+
+  if (word === '') {
+    return null
+  }
+
+  if (word === 'on' || word === 'off') {
+    return word === 'off'
+  }
+
+  return 'usage'
+}
+
+export const register: Register = (on, options) => {
+  const settings = readSettings(options)
+  // Module state: a reload starts these over, which only drops footer times.
+  const doneAt = new Map<string, number>()
+  let loadedAt: number | undefined
+
   on('session.start', async ($, e, next) => {
+    loadedAt = await $.clock.now()
     await $.command.register({
       name: 'chat',
-      description: 'Turn the chat bubble view on or off',
+      description: 'Turn the chat bubble view on or off: /chat [on|off]',
     })
 
     return next(e)
   })
 
-  on('command.run', { command: 'chat' }, async $ => {
-    const wasOff = await read($, isOff)
-    await update($, isOff, () => !wasOff)
+  on('command.run', { command: 'chat' }, async ($, e) => {
+    const wanted = parseToggle(e.args)
 
-    return { text: wasOff ? 'Chat view on.' : 'Chat view off.' }
+    if (wanted === 'usage') {
+      return { text: USAGE }
+    }
+
+    const wasOff = await read($, isOff)
+    const willBeOff = wanted ?? !wasOff
+    await update($, isOff, () => willBeOff)
+
+    return { text: willBeOff ? 'Chat view off.' : 'Chat view on.' }
   })
 
   on(
     'ui.render',
     { component: 'UserMessage', surface: 'terminal' },
     async ($, e, next) => {
-      const isOwnPrompt = e.props.origin.kind === 'composer'
+      const kind = e.props.origin.kind
+      const from = e.props.from
+      const isOwnPrompt = kind === 'composer'
 
-      if (!isOwnPrompt || e.props.isExpanded || (await read($, isOff))) {
+      if ((!isOwnPrompt && from === undefined) || e.props.isExpanded) {
         return next(e)
       }
 
-      const { Box, Text } = $.ui.resolve(e)
-      const columns = e.viewport?.columns
-      const width = bubbleWidth(e.props.text, USER_LABEL, columns, USER_SHARE)
+      if (await read($, isOff)) {
+        return next(e)
+      }
 
-      return (
-        <Box flexDirection="row" justifyContent="flex-end" marginTop={1}>
-          <Box
-            flexDirection="column"
-            width={width}
-            borderStyle="round"
-            borderColor="suggestion"
-            paddingX={1}
-          >
-            <Text color="suggestion" weight="bold">
-              {USER_LABEL}
-            </Text>
-            <Text>{e.props.text}</Text>
-          </Box>
-        </Box>
-      )
+      const table = $.ui.resolve(e)
+      const chatWidth = chatColumns(e.viewport?.columns, settings.maxWidth)
+      const speaker = isOwnPrompt ? settings.user : settings.agent
+      const label = isOwnPrompt ? USER_LABEL : (from?.name ?? AGENT_LABEL)
+      const side = isOwnPrompt ? settings.userSide : 'left'
+      const width = bubbleWidth(e.props.text, label, chatWidth, USER_SHARE)
+
+      return bubble(table, {
+        speaker,
+        label,
+        width,
+        side,
+        chatWidth,
+        body: <table.Text>{e.props.text}</table.Text>,
+      })
     },
   ).catch((_, e, next) => next(e))
 
@@ -73,48 +169,83 @@ export const register: Register = on => {
         return next(e)
       }
 
-      const { Box, Code, Markdown, Text } = $.ui.resolve(e)
-      const columns = e.viewport?.columns
+      const table = $.ui.resolve(e)
+      const { Box, Code, Markdown } = table
+      const chatWidth = chatColumns(e.viewport?.columns, settings.maxWidth)
       const segments = splitSegments(e.props.text)
       const width = bubbleWidth(
         measureText(segments),
         ASSISTANT_LABEL,
-        columns,
+        chatWidth,
         ASSISTANT_SHARE,
       )
+      const body = segments.map((segment, index) => {
+        if (segment.kind === 'markdown') {
+          return <Markdown text={segment.text} />
+        }
+
+        const isFollowedByText = segments[index + 1]?.kind === 'markdown'
+
+        return (
+          <Box
+            flexDirection="column"
+            backgroundColor={settings.codeBackground}
+            paddingX={1}
+            marginTop={index === 0 ? 0 : 1}
+            marginBottom={isFollowedByText ? 1 : 0}
+          >
+            <Code
+              source={segment.source}
+              language={segment.language === '' ? undefined : segment.language}
+              startLine={1}
+            />
+          </Box>
+        )
+      })
+
+      return bubble(table, {
+        speaker: settings.claude,
+        label: e.props.isFirstOfReply ? ASSISTANT_LABEL : null,
+        width,
+        side: 'left',
+        chatWidth,
+        body,
+      })
+    },
+  ).catch((_, e, next) => next(e))
+
+  on(
+    'ui.render',
+    { component: 'TurnDuration', surface: 'terminal' },
+    async ($, e, next) => {
+      if (e.props.isExpanded || e.props.waitingFor !== undefined) {
+        return next(e)
+      }
+
+      if (await read($, isOff)) {
+        return next(e)
+      }
+
+      const { Box, Text } = $.ui.resolve(e)
+      const now = await $.clock.now()
+      const isLive = loadedAt !== undefined && now - loadedAt > LOAD_SETTLE_MS
+
+      if (!doneAt.has(e.requestId) && isLive) {
+        doneAt.set(e.requestId, now)
+      }
+
+      const at = doneAt.get(e.requestId)
+
+      // An old turn's end time is the engine's alone: keep its line, indented.
+      if (at === undefined) {
+        return <Box paddingLeft={AVATAR_COLUMNS}>{await next(e)}</Box>
+      }
 
       return (
-        <Box
-          flexDirection="column"
-          width={width}
-          borderStyle="round"
-          borderColor="claude"
-          paddingX={1}
-          marginTop={e.props.isFirstOfReply ? 1 : 0}
-        >
-          {e.props.isFirstOfReply ? (
-            <Text color="claude" weight="bold">
-              {ASSISTANT_LABEL}
-            </Text>
-          ) : null}
-          {segments.map(segment =>
-            segment.kind === 'markdown' ? (
-              <Markdown text={segment.text} />
-            ) : (
-              <Box
-                flexDirection="column"
-                backgroundColor={CODE_BACKGROUND}
-                paddingX={1}
-                marginY={1}
-              >
-                <Code
-                  source={segment.source}
-                  language={segment.language === '' ? undefined : segment.language}
-                  startLine={1}
-                />
-              </Box>
-            ),
-          )}
+        <Box paddingLeft={AVATAR_COLUMNS + 1}>
+          <Text dimColor>
+            ✓ {formatClock(at)} · {formatDuration(e.props.durationMs)}
+          </Text>
         </Box>
       )
     },
@@ -146,17 +277,34 @@ export const register: Register = on => {
         return next(e)
       }
 
-      const { Text } = $.ui.resolve(e)
-      const columns = e.viewport?.columns ?? DEFAULT_COLUMNS
-      const room = columns - e.props.tool.length - 8
+      const table = $.ui.resolve(e)
+      const chatWidth = chatColumns(e.viewport?.columns, settings.maxWidth)
+
+      if (AGENT_TOOLS.has(e.props.tool)) {
+        const input = asRecord(e.props.input)
+        const kind = typeof input.subagent_type === 'string' ? input.subagent_type : AGENT_LABEL
+        const task = typeof input.description === 'string' ? input.description : ''
+        const text = task === '' ? '✓ done' : `${task}  ✓ done`
+
+        return bubble(table, {
+          speaker: settings.agent,
+          label: kind,
+          width: bubbleWidth(text, kind, chatWidth, USER_SHARE),
+          side: 'left',
+          chatWidth,
+          body: <table.Text dimColor>{text}</table.Text>,
+        })
+      }
+
+      const room = (e.viewport?.columns ?? DEFAULT_COLUMNS) - e.props.tool.length - 8
       const summary = toolSummary(e.props.input, room)
 
       return (
-        <Text dimColor wrap="truncate-end">
+        <table.Text dimColor wrap="truncate-end">
           {'  ⚙ '}
           {e.props.tool}
           {summary === '' ? '' : ` · ${summary}`}
-        </Text>
+        </table.Text>
       )
     },
   ).catch((_, e, next) => next(e))

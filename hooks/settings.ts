@@ -1,0 +1,62 @@
+import type { PluginOptions } from 'claude-code'
+
+export type Speaker = { color: string; fill: string; avatar: string }
+
+export type Settings = {
+  user: Speaker
+  claude: Speaker
+  agent: Speaker
+  codeBackground: string
+  /** Columns the chat may use; 0 uses the whole terminal. */
+  maxWidth: number
+  userSide: 'left' | 'right'
+}
+
+export const DEFAULTS: Settings = {
+  user: { color: 'suggestion', fill: '#1f2d3d', avatar: '◉' },
+  claude: { color: 'claude', fill: '#2b2420', avatar: '✻' },
+  agent: { color: 'permission', fill: '#2a2438', avatar: '◆' },
+  codeBackground: '#3a3f4b',
+  maxWidth: 0,
+  userSide: 'right',
+}
+
+const MIN_WIDTH = 40
+
+const text = (options: PluginOptions, key: string, fallback: string): string => {
+  const value = options[key]
+
+  return typeof value === 'string' && value.trim() !== '' ? value.trim() : fallback
+}
+
+const width = (options: PluginOptions): number => {
+  const value = Number(options.maxWidth)
+
+  if (!Number.isFinite(value) || value <= 0) {
+    return 0
+  }
+
+  return Math.max(MIN_WIDTH, Math.floor(value))
+}
+
+/** The mod's options from /config, with defaults for anything unset or invalid. */
+export const readSettings = (options: PluginOptions): Settings => ({
+  user: {
+    ...DEFAULTS.user,
+    color: text(options, 'userColor', DEFAULTS.user.color),
+    fill: text(options, 'userFill', DEFAULTS.user.fill),
+  },
+  claude: {
+    ...DEFAULTS.claude,
+    color: text(options, 'claudeColor', DEFAULTS.claude.color),
+    fill: text(options, 'claudeFill', DEFAULTS.claude.fill),
+  },
+  agent: {
+    ...DEFAULTS.agent,
+    color: text(options, 'agentColor', DEFAULTS.agent.color),
+    fill: text(options, 'agentFill', DEFAULTS.agent.fill),
+  },
+  codeBackground: text(options, 'codeBackground', DEFAULTS.codeBackground),
+  maxWidth: width(options),
+  userSide: options.userSide === 'left' ? 'left' : 'right',
+})

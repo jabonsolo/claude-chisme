@@ -1,6 +1,63 @@
 {
   "name": "chat-bubbles",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Draws the terminal transcript as a messenger-style chat with speech bubbles",
-  "types": "./types/index.d.ts"
+  "types": "./types/index.d.ts",
+  "userConfig": {
+    "userSide": {
+      "type": "string",
+      "title": "Your side",
+      "description": "Which side your bubbles sit on.",
+      "default": "right",
+      "options": ["right", "left"]
+    },
+    "maxWidth": {
+      "type": "number",
+      "title": "Chat width",
+      "description": "Columns the chat may use, from 40 up; 0 uses the whole terminal.",
+      "default": 0
+    },
+    "userColor": {
+      "type": "string",
+      "title": "Your border color",
+      "description": "Hex (#7aa2f7) or a Claude Code theme color name (suggestion, claude, permission).",
+      "default": "suggestion"
+    },
+    "userFill": {
+      "type": "string",
+      "title": "Your bubble fill",
+      "description": "Background of your bubbles, as hex.",
+      "default": "#1f2d3d"
+    },
+    "claudeColor": {
+      "type": "string",
+      "title": "Claude border color",
+      "description": "Hex or a Claude Code theme color name.",
+      "default": "claude"
+    },
+    "claudeFill": {
+      "type": "string",
+      "title": "Claude bubble fill",
+      "description": "Background of Claude's bubbles, as hex.",
+      "default": "#2b2420"
+    },
+    "agentColor": {
+      "type": "string",
+      "title": "Agent border color",
+      "description": "Hex or a Claude Code theme color name, for subagents and teammates.",
+      "default": "permission"
+    },
+    "agentFill": {
+      "type": "string",
+      "title": "Agent bubble fill",
+      "description": "Background of subagent and teammate bubbles, as hex.",
+      "default": "#2a2438"
+    },
+    "codeBackground": {
+      "type": "string",
+      "title": "Code block background",
+      "description": "Background behind code blocks in Claude's bubbles, as hex.",
+      "default": "#3a3f4b"
+    }
+  }
 }

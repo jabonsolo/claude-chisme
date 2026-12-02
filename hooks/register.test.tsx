@@ -1,7 +1,9 @@
-import { expect, test } from 'claude-code/testing'
+import { expect, mock, test } from 'claude-code/testing'
 import type { TestBody } from 'claude-code/testing'
 
-import { bubbleWidth } from './layout'
+import { formatClock, formatDuration } from './format'
+import { bubbleWidth, chatColumns } from './layout'
+import { DEFAULTS, readSettings } from './settings'
 import { measureText, splitSegments } from './segments'
 import { toolSummary } from './summary'
 
@@ -88,8 +90,8 @@ test('a later block of a reply has no label', async ($, on) => {
 
 test('bubbles hug short text and cap long text', () => {
   expect(bubbleWidth('hi', 'You', 100, 0.7)).toBe(12)
-  expect(bubbleWidth('x'.repeat(500), 'You', 100, 0.7)).toBe(70)
-  expect(bubbleWidth('x'.repeat(500), 'You', undefined, 0.7)).toBe(56)
+  expect(bubbleWidth('x'.repeat(500), 'You', 100, 0.7)).toBe(68)
+  expect(bubbleWidth('x'.repeat(500), 'You', undefined, 0.7)).toBe(54)
 })
 
 const TOOL_USE = {
@@ -260,4 +262,136 @@ test('a code block in a reply draws as numbered, highlighted code', async ($, on
     startLine: 1,
   })
   await ui.unmount()
+})
+
+const TURN = {
+  plugin: 'chat-bubbles',
+  component: 'TurnDuration',
+  requestId: 'turn-1',
+  surface: 'terminal',
+  viewport: { columns: 100, rows: 40 },
+  props: { word: 'Brewed', durationMs: 2000, isExpanded: false },
+} as const
+
+const runChat = ($: Parameters<TestBody>[0], args: string) =>
+  $.command.run({
+    command: 'chat',
+    args,
+    origin: { kind: 'composer' },
+    presentation: { isFullscreen: false, columns: 100 },
+  })
+
+test('your bubble carries your avatar, Claude\'s carries Claude\'s', async ($, on) => {
+  engineDraws(on)
+  const user = await $.ui.mount(USER)
+  expect(await user.find({ type: 'Text', text: /^◉$/ })).toBeTruthy()
+  await user.unmount()
+
+  const claude = await $.ui.mount(ASSISTANT)
+  expect(await claude.find({ type: 'Text', text: /^✻$/ })).toBeTruthy()
+  await claude.unmount()
+})
+
+test('a teammate message draws as a bubble with its name', async ($, on) => {
+  engineDraws(on)
+  const ui = await $.ui.mount({
+    ...USER,
+    props: {
+      ...USER.props,
+      text: 'Review done, 2 findings.',
+      origin: { kind: 'unclassified' },
+      from: { name: 'reviewer' },
+    },
+  })
+
+  expect(await ui.find({ type: 'Text', text: /^reviewer$/ })).toBeTruthy()
+  expect(await ui.find({ type: 'Text', text: /^◆$/ })).toBeTruthy()
+  await ui.unmount()
+})
+
+test('a finished subagent call draws as an agent bubble', async ($, on) => {
+  engineDraws(on)
+  const ui = await $.ui.mount({
+    ...TOOL_USE,
+    props: {
+      ...TOOL_USE.props,
+      tool: 'Agent',
+      input: { description: 'Find the CI config', subagent_type: 'Explore', prompt: 'x' },
+    },
+  })
+
+  expect(await ui.find({ type: 'Text', text: /^Explore$/ })).toBeTruthy()
+  expect(
+    (await ui.find({ type: 'Text', text: /Find the CI/ }))?.text,
+  ).toBe('Find the CI config  ✓ done')
+  await ui.unmount()
+})
+
+test('a live turn ends in a time footer, an old one keeps the engine line', async ($, on) => {
+  engineDraws(on)
+  on('command.register', () => ({ value: { command: 'chat' } }))
+  on('session.start', (_, e) => ({ cwd: e.cwd }))
+  const clock = mock.clock(on, { now: 1_000_000 })
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+
+  const old = await $.ui.mount(TURN)
+  expect(await old.find({ type: 'Text', text: /engine/ })).toBeTruthy()
+  await old.unmount()
+
+  await clock.advance(6000)
+  const live = await $.ui.mount({ ...TURN, requestId: 'turn-2' })
+  expect((await live.find({ type: 'Text', text: /✓/ }))?.text).toMatch(
+    /^✓ \d{1,2}:\d{2} (AM|PM) · 2s$/,
+  )
+  await live.unmount()
+})
+
+test('/chat takes on, off and help', async ($, on) => {
+  engineDraws(on)
+
+  expect((await runChat($, '--help')).text).toMatch(/^Usage/)
+  expect((await runChat($, 'off')).text).toBe('Chat view off.')
+  expect((await runChat($, 'off')).text).toBe('Chat view off.')
+
+  const ui = await $.ui.mount(USER)
+  expect(await ui.find({ type: 'Text', text: /engine/ })).toBeTruthy()
+  await ui.unmount()
+
+  expect((await runChat($, 'ON')).text).toBe('Chat view on.')
+})
+
+test('settings fall back to defaults for unset or invalid values', () => {
+  expect(readSettings({})).toEqual(DEFAULTS)
+
+  const custom = readSettings({
+    userSide: 'left',
+    maxWidth: 10,
+    userFill: ' #000000 ',
+    claudeColor: '',
+  })
+  expect(custom.userSide).toBe('left')
+  expect(custom.maxWidth).toBe(40)
+  expect(custom.user.fill).toBe('#000000')
+  expect(custom.claude.color).toBe(DEFAULTS.claude.color)
+  expect(readSettings({ maxWidth: -5 }).maxWidth).toBe(0)
+})
+
+test('the chat width is capped only when maxWidth is set', () => {
+  expect(chatColumns(250, 0)).toBe(250)
+  expect(chatColumns(250, 120)).toBe(120)
+  expect(chatColumns(100, 120)).toBe(100)
+  expect(chatColumns(undefined, 0)).toBe(80)
+})
+
+test('times and durations read as Claude Code writes them', () => {
+  const morning = new Date(2026, 11, 2, 10, 5).getTime()
+  const midnight = new Date(2026, 11, 2, 0, 0).getTime()
+  const afternoon = new Date(2026, 11, 2, 13, 30).getTime()
+
+  expect(formatClock(morning)).toBe('10:05 AM')
+  expect(formatClock(midnight)).toBe('12:00 AM')
+  expect(formatClock(afternoon)).toBe('1:30 PM')
+  expect(formatDuration(2000)).toBe('2s')
+  expect(formatDuration(64_000)).toBe('1m 4s')
+  expect(formatDuration(3_720_000)).toBe('1h 2m')
 })
