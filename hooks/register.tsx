@@ -1,0 +1,159 @@
+import { atom, read, update } from 'claude-code'
+import type { Register } from 'claude-code'
+
+import { ASSISTANT_SHARE, USER_SHARE, bubbleWidth } from './layout'
+import { toolSummary } from './summary'
+
+const USER_LABEL = 'You'
+const ASSISTANT_LABEL = 'Claude'
+const DEFAULT_COLUMNS = 80
+// Results that carry what a person reviews (diffs) stay visible.
+const KEPT_RESULTS = new Set(['Edit', 'Write', 'MultiEdit', 'NotebookEdit'])
+
+const isOff = atom({ plugin: 'chat-bubbles', key: 'isOff' } as const, false)
+
+export const register: Register = on => {
+  on('session.start', async ($, e, next) => {
+    await $.command.register({
+      name: 'chat',
+      description: 'Turn the chat bubble view on or off',
+    })
+
+    return next(e)
+  })
+
+  on('command.run', { command: 'chat' }, async $ => {
+    const wasOff = await read($, isOff)
+    await update($, isOff, () => !wasOff)
+
+    return { text: wasOff ? 'Chat view on.' : 'Chat view off.' }
+  })
+
+  on(
+    'ui.render',
+    { component: 'UserMessage', surface: 'terminal' },
+    async ($, e, next) => {
+      const isOwnPrompt = e.props.origin.kind === 'composer'
+
+      if (!isOwnPrompt || e.props.isExpanded || (await read($, isOff))) {
+        return next(e)
+      }
+
+      const { Box, Text } = $.ui.resolve(e)
+      const columns = e.viewport?.columns
+      const width = bubbleWidth(e.props.text, USER_LABEL, columns, USER_SHARE)
+
+      return (
+        <Box flexDirection="row" justifyContent="flex-end" marginTop={1}>
+          <Box
+            flexDirection="column"
+            width={width}
+            borderStyle="round"
+            borderColor="suggestion"
+            paddingX={1}
+          >
+            <Text color="suggestion" bold>
+              {USER_LABEL}
+            </Text>
+            <Text>{e.props.text}</Text>
+          </Box>
+        </Box>
+      )
+    },
+  ).catch(($, e, next) => next(e))
+
+  on(
+    'ui.render',
+    { component: 'AssistantMessage', surface: 'terminal' },
+    async ($, e, next) => {
+      if (e.props.isSummary || (await read($, isOff))) {
+        return next(e)
+      }
+
+      const { Box, Markdown, Text } = $.ui.resolve(e)
+      const columns = e.viewport?.columns
+      const width = bubbleWidth(
+        e.props.text,
+        ASSISTANT_LABEL,
+        columns,
+        ASSISTANT_SHARE,
+      )
+
+      return (
+        <Box
+          flexDirection="column"
+          width={width}
+          borderStyle="round"
+          borderColor="claude"
+          paddingX={1}
+          marginTop={e.props.isFirstOfReply ? 1 : 0}
+        >
+          {e.props.isFirstOfReply ? (
+            <Text color="claude" bold>
+              {ASSISTANT_LABEL}
+            </Text>
+          ) : null}
+          <Markdown text={e.props.text} />
+        </Box>
+      )
+    },
+  ).catch(($, e, next) => next(e))
+
+  on(
+    'ui.render',
+    { component: 'Spinner', surface: 'terminal' },
+    async ($, e, next) => {
+      if (e.props.message !== null || (await read($, isOff))) {
+        return next(e)
+      }
+
+      const isWorking = e.props.mode === 'tool-use' || e.props.mode === 'tool-input'
+      const message = isWorking ? 'Claude is working' : 'Claude is typing'
+
+      return next({ ...e, props: { ...e.props, message } })
+    },
+  ).catch(($, e, next) => next(e))
+
+  on(
+    'ui.render',
+    { component: 'ToolUse', surface: 'terminal' },
+    async ($, e, next) => {
+      const { isExpanded, isRunning, isErrored, isInterrupted } = e.props
+      const isPlain = !isExpanded && !isRunning && !isErrored && !isInterrupted
+
+      if (!isPlain || (await read($, isOff))) {
+        return next(e)
+      }
+
+      const { Text } = $.ui.resolve(e)
+      const columns = e.viewport?.columns ?? DEFAULT_COLUMNS
+      const room = columns - e.props.tool.length - 8
+      const summary = toolSummary(e.props.input, room)
+
+      return (
+        <Text dimColor wrap="truncate-end">
+          {'  ⚙ '}
+          {e.props.tool}
+          {summary === '' ? '' : ` · ${summary}`}
+        </Text>
+      )
+    },
+  ).catch(($, e, next) => next(e))
+
+  on(
+    'ui.render',
+    { component: 'ToolResult', surface: 'terminal' },
+    async ($, e, next) => {
+      const isHideable =
+        !e.props.isExpanded && !e.props.isErrored && !KEPT_RESULTS.has(e.props.tool)
+
+      if (!isHideable || (await read($, isOff))) {
+        return next(e)
+      }
+
+      const { Box } = $.ui.resolve(e)
+
+      return <Box />
+    },
+  ).catch(($, e, next) => next(e))
+}
