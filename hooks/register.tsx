@@ -5,8 +5,8 @@ import { ASSISTANT_SHARE, USER_SHARE, bubbleWidth } from './layout'
 import { measureText, splitSegments } from './segments'
 import { toolSummary } from './summary'
 
-// Background behind code blocks in Claude's bubbles (VS Code dark gray).
-const CODE_BACKGROUND = '#1e1e1e'
+// Background behind code blocks in Claude's bubbles: lighter than Ghostty's #282c34.
+const CODE_BACKGROUND = '#3a3f4b'
 const USER_LABEL = 'You'
 const ASSISTANT_LABEL = 'Claude'
 const DEFAULT_COLUMNS = 80
