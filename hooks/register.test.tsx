@@ -6,6 +6,7 @@ import { foldText, formatClock, formatDuration } from './format'
 import { borderLabel, bubbleWidth, chatColumns } from './layout'
 import { DEFAULTS, readSettings } from './settings'
 import { measureText, splitSegments } from './segments'
+import { addStamp, hasText, isStamped, stampLabel } from './stamps'
 import { groupSummary, toolSummary } from './summary'
 
 const USER = {
@@ -492,7 +493,7 @@ test('a finished subagent call draws as an agent bubble', { options: { toolRows:
   await ui.unmount()
 })
 
-test('a live turn ends in a time footer, an old one keeps the engine line', async ($, on) => {
+test('a live turn ends in a time footer, an old one shows its length', async ($, on) => {
   engineDraws(on)
   on('command.register', () => ({ value: { command: 'chat' } }))
   on('session.start', (_, e) => ({ cwd: e.cwd }))
@@ -500,7 +501,7 @@ test('a live turn ends in a time footer, an old one keeps the engine line', asyn
   await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
 
   const old = await $.ui.mount(TURN)
-  expect(await old.find({ type: 'Text', text: /engine/ })).toBeTruthy()
+  expect((await old.find({ type: 'Text', text: /2s/ }))?.text).toBe('2s')
   await old.unmount()
 
   await clock.advance(6000)
@@ -583,4 +584,44 @@ test('a long paste in your bubble shows how much is folded', async ($, on) => {
     '… +25 lines (ctrl+o to see all)',
   )
   await ui.unmount()
+})
+
+test('a reply carries its turn time in its bottom border', async ($, on) => {
+  engineDraws(on)
+  on('turn.complete', () => ({ text: '' }))
+  mock.clock(on, { now: new Date(2026, 11, 3, 13, 50).getTime() })
+
+  await $.session.append({
+    uuid: 'msg-2',
+    door: 'response',
+    origin: { kind: 'model', model: 'claude' },
+    message: { type: 'assistant', role: 'assistant', content: [{ type: 'text', text: 'Done.' }] },
+  })
+  await $.turn.complete({
+    answer: 'Done.',
+    durationMs: 11_000,
+    isAborted: false,
+    turnId: 't-1',
+    reason: 'answer',
+  })
+
+  const ui = await $.ui.mount(ASSISTANT)
+  expect((await ui.find({ type: 'Text', text: /PM/ }))?.text).toBe(' 1:50 PM · 11s ')
+  await ui.unmount()
+
+  const footer = await $.ui.mount({ ...TURN, props: { ...TURN.props, durationMs: 11_400 } })
+  expect(await footer.find({ type: 'Text' })).toBeFalsy()
+  await footer.unmount()
+})
+
+test('stamps keep the newest turns and match a footer by length', () => {
+  const kept = addStamp(addStamp(addStamp({}, 'a', 1, 10), 'b', 2, 20), 'c', 3, 30_000, 2)
+
+  expect(Object.keys(kept)).toEqual(['b', 'c'])
+  expect(isStamped(kept, 31_500)).toBe(true)
+  expect(isStamped(kept, 40_000)).toBe(false)
+  expect(stampLabel([new Date(2026, 0, 1, 9, 5).getTime(), 65_000])).toBe('9:05 AM · 1m 5s')
+  expect(hasText([{ type: 'tool_use' }, { type: 'text', text: 'hi' }])).toBe(true)
+  expect(hasText([{ type: 'text', text: '  ' }])).toBe(false)
+  expect(hasText('x')).toBe(false)
 })

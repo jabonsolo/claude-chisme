@@ -15,7 +15,7 @@ A Claude Code mod that draws the terminal transcript as a messenger-style chat.
 - Background task notices: one dim line on the left, in line with the bubbles, marked by a bar in the agents' colour (`▌ Background command completed`).
 - Long messages fold after 15 lines, with `… +N lines (ctrl+o to see all)`.
 - The spinner reads "Claude is typing…" or "Claude is working…".
-- The end-of-turn line becomes a timestamp under Claude's last bubble, such as `10:11 AM · 2s`. Turns from before a reload or resume keep Claude Code's own line, since only it knows their end time.
+- Turn times: a turn's end time and length sit in the bottom-right corner of its last Claude bubble (`╰── 1:50 PM · 11s ─╯`), and the end-of-turn line goes. The times are kept with the conversation, so a resume brings them back. A turn with no time recorded (from before the mod loaded, or one ended by a reload of the mod) keeps a dim line under the bubble with its length, such as `16s`.
 
 ctrl+o (the full transcript) always shows Claude Code's own rows, unchanged. The mod changes only what is drawn: what the model reads and what the transcript stores stay the same, and it uses no tokens.
 
@@ -66,5 +66,6 @@ claude plugin test ~/.claude/mods/chat-bubbles
 - `hooks/segments.ts`: splits a reply into text and fenced code.
 - `hooks/layout.ts`, `hooks/format.ts`, `hooks/summary.ts`: widths, times, folding and tool-row summaries.
 - `hooks/diffstat.ts`: diff chips for compact tool rows.
-- `types/index.d.ts`: the `$.state` contract (the `/chat` on/off flag).
+- `hooks/stamps.ts`: turn times kept per reply and matched to the end-of-turn line.
+- `types/index.d.ts`: the `$.state` contract (the `/chat` on/off flag, the turn times).
 - `.claude-plugin/types/` is written by Claude Code on each load and is not tracked.

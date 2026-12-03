@@ -14,6 +14,7 @@ import {
 import { measureText, splitSegments } from './segments'
 import { readSettings } from './settings'
 import type { Speaker } from './settings'
+import { addStamp, hasText, isStamped, stampLabel } from './stamps'
 import { groupSummary, toolSummary } from './summary'
 
 const USER_LABEL = 'You'
@@ -30,12 +31,15 @@ const AGENT_TOOLS = new Set(['Agent', 'Task'])
 const USAGE = 'Usage: /chat [on|off]. With no argument it toggles the chat view.'
 
 const isOff = atom({ plugin: 'chat-bubbles', key: 'isOff' } as const, false)
+const stamps = atom({ plugin: 'chat-bubbles', key: 'stamps' } as const, {})
 
 type Table = Elements['terminal']
 
 type BubbleArgs = {
   speaker: Speaker
   label: string | null
+  /** Drawn in the bottom border's right end: the turn's time. */
+  footer?: string | null
   width: number
   side: 'left' | 'right'
   chatWidth: number
@@ -49,7 +53,7 @@ type BubbleArgs = {
  * after the bordered Box, on its top row just past the corner.
  */
 const bubble = ({ Box, Text }: Table, args: BubbleArgs) => {
-  const { speaker, label, width, side, chatWidth, body } = args
+  const { speaker, label, footer = null, width, side, chatWidth, body } = args
   const gutter = <Box width={AVATAR_COLUMNS} flexShrink={0} />
   const card = (
     <Box flexDirection="column" width={width} flexShrink={0}>
@@ -68,6 +72,16 @@ const bubble = ({ Box, Text }: Table, args: BubbleArgs) => {
           <Text color={speaker.color} weight="bold">
             {borderLabel(speaker.avatar, label, width)}
           </Text>
+        </Box>
+      )}
+      {footer === null ? null : (
+        <Box
+          position="absolute"
+          bottom={0}
+          left={Math.max(1, width - footer.length - 4)}
+          height={1}
+        >
+          <Text dimColor>{` ${footer} `}</Text>
         </Box>
       )}
     </Box>
@@ -196,6 +210,34 @@ export const register: Register = (on, options) => {
     return next(e)
   })
 
+  // The last text row of the main loop's reply so far: the bubble a turn's
+  // end time goes on. A reload forgets it, so that turn keeps its footer.
+  let lastTextRow: string | undefined
+
+  on('session.append', async ($, e, next) => {
+    const { message } = e
+
+    if (e.agentId === undefined && message.type === 'assistant' && hasText(message.content)) {
+      lastTextRow = e.uuid
+    }
+
+    return next(e)
+  })
+
+  on('turn.complete', async ($, e, next) => {
+    const rowId = lastTextRow
+
+    if (e.agentId === undefined && rowId !== undefined) {
+      const endedAt = await $.clock.now()
+      await update($, stamps, held => addStamp(held, rowId, endedAt, e.durationMs), {
+        lasts: 'transcript',
+      })
+      lastTextRow = undefined
+    }
+
+    return next(e)
+  })
+
   on('command.run', { command: 'chat' }, async ($, e) => {
     const wanted = parseToggle(e.args)
 
@@ -268,9 +310,13 @@ export const register: Register = (on, options) => {
       const { Box, Code, Markdown } = table
       const chatWidth = chatColumns(e.viewport?.columns, settings.maxWidth)
       const segments = splitSegments(e.props.text)
+      const stamp = (await read($, stamps))[e.requestId]
+      const footer = stamp === undefined ? null : stampLabel(stamp)
+      // The border must hold the label at its left and the time at its right.
+      const borderText = footer === null ? ASSISTANT_LABEL : `${ASSISTANT_LABEL}   ${footer}`
       const width = bubbleWidth(
         measureText(segments),
-        ASSISTANT_LABEL,
+        borderText,
         chatWidth,
         ASSISTANT_SHARE,
       )
@@ -301,6 +347,7 @@ export const register: Register = (on, options) => {
       return bubble(table, {
         speaker: settings.claude,
         label: e.props.isFirstOfReply ? ASSISTANT_LABEL : null,
+        footer,
         width,
         side: 'left',
         chatWidth,
@@ -322,6 +369,12 @@ export const register: Register = (on, options) => {
       }
 
       const { Box, Text } = $.ui.resolve(e)
+
+      // The turn's time is in its last bubble's border: no row of its own.
+      if (isStamped(await read($, stamps), e.props.durationMs)) {
+        return <Box />
+      }
+
       const now = await $.clock.now()
       const isLive = loadedAt !== undefined && now - loadedAt > LOAD_SETTLE_MS
 
@@ -331,15 +384,14 @@ export const register: Register = (on, options) => {
 
       const at = doneAt.get(e.requestId)
 
-      // An old turn's end time is the engine's alone: keep its line, indented.
-      if (at === undefined) {
-        return <Box paddingLeft={AVATAR_COLUMNS}>{await next(e)}</Box>
-      }
+      // An old turn's end time is unknown here: its length alone.
+      const time = at === undefined ? '' : `${formatClock(at)} · `
 
       return (
         <Box paddingLeft={AVATAR_COLUMNS + 1}>
           <Text dimColor>
-            {formatClock(at)} · {formatDuration(e.props.durationMs)}
+            {time}
+            {formatDuration(e.props.durationMs)}
           </Text>
         </Box>
       )
