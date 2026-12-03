@@ -133,24 +133,20 @@ const systemLine = ({ Box, Text }: Table, text: string, chatWidth: number) => (
 )
 
 /**
- * A slash command's output: a filled card centred in the chat, headed by the
- * command in your colour, the output under it as markdown.
+ * A slash command's output: a filled card centred in the chat, the output as
+ * markdown. The engine's echo above it already names the command.
  */
 const commandCard = (
-  { Box, Markdown, Text }: Table,
-  args: { command: string; text: string; chatWidth: number; fill: string; color: string },
+  { Box, Markdown }: Table,
+  args: { text: string; chatWidth: number; fill: string },
 ) => {
-  const { command, text, chatWidth, fill, color } = args
-  const heading = `❯ /${command}`
-  const longest = Math.max(heading.length, ...text.split('\n').map(line => line.length))
+  const { text, chatWidth, fill } = args
+  const longest = Math.max(...text.split('\n').map(line => line.length))
   const width = Math.min(Math.floor(chatWidth * CARD_SHARE), longest + 4)
 
   return (
     <Box flexDirection="row" justifyContent="center" width={chatWidth}>
       <Box flexDirection="column" width={width} backgroundColor={fill} paddingX={2}>
-        <Text color={color} weight="bold">
-          {heading}
-        </Text>
         <Markdown text={text} />
       </Box>
     </Box>
@@ -465,11 +461,9 @@ export const register: Register = (on, options) => {
       }
 
       return commandCard($.ui.resolve(e), {
-        command: e.props.command,
         text,
         chatWidth: chatColumns(e.viewport?.columns, settings.maxWidth),
         fill: settings.systemFill,
-        color: settings.user.color,
       })
     },
   ).catch((_, e, next) => next(e))

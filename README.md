@@ -11,7 +11,7 @@ A Claude Code mod that draws the terminal transcript as a messenger-style chat.
 - Code blocks in replies: syntax highlighted on their own background, with line numbers.
 - Teammates: a message from another agent or session draws as a `◆` bubble under the agent's name.
 - Tool calls and subagent runs: once finished they draw nothing, and their output is hidden; the chat shows only the conversation. Running, failed and interrupted calls keep the normal row, and ctrl+o shows everything. With **Tool calls** set to `compact`, each finished call is one dim line instead (`⚙ Bash · npm test`, `⚙ Read ×3 · Grep` for a folded run, `✎ …/hooks/register.tsx +12 −4` for a file change), and a subagent run is a `◆` bubble.
-- Slash commands: the output draws as a filled card centred in the chat, headed by the command (`❯ /roadmap`). A failed command keeps the normal row.
+- Slash commands: the output draws as a filled card centred in the chat. A failed command keeps the normal row.
 - Background task notices: one dim line centred in the chat (`╶ Background command completed ╴`).
 - Long messages fold after 15 lines, with `… +N lines (ctrl+o to see all)`.
 - The spinner reads "Claude is typing…" or "Claude is working…".

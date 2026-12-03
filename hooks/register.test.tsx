@@ -318,10 +318,10 @@ const COMMAND_OUTPUT = {
   props: { command: 'roadmap', args: '', text: 'Roadmap pane closed.', isErrored: false },
 } as const
 
-test('a command output draws as a filled card under the command', async ($, on) => {
+test('a command output draws as a filled card of the output only', async ($, on) => {
   engineDraws(on)
   const ui = await $.ui.mount(COMMAND_OUTPUT)
-  expect((await ui.find({ type: 'Text', text: /❯/ }))?.text).toBe('❯ /roadmap')
+  expect(await ui.find({ type: 'Text', text: /roadmap/ })).toBeFalsy()
   expect((await ui.find({ type: 'Markdown' }))?.props).toMatchObject({
     text: 'Roadmap pane closed.',
   })
