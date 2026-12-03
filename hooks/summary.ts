@@ -29,3 +29,16 @@ export const toolSummary = (input: unknown, maxLength: number): string => {
     ? `${oneLine.slice(0, Math.max(0, maxLength - 1))}…`
     : oneLine
 }
+
+/** `Read ×3 · Grep`: a folded run of calls, by tool, in first-call order. */
+export const groupSummary = (tools: readonly string[]): string => {
+  const counts = new Map<string, number>()
+
+  for (const tool of tools) {
+    counts.set(tool, (counts.get(tool) ?? 0) + 1)
+  }
+
+  return [...counts]
+    .map(([tool, count]) => (count > 1 ? `${tool} ×${count}` : tool))
+    .join(' · ')
+}

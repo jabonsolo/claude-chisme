@@ -1,11 +1,13 @@
 import { expect, mock, test } from 'claude-code/testing'
 import type { TestBody } from 'claude-code/testing'
 
+import { shade } from './colors'
+import { diffChip, diffStat, shortPath } from './diffstat'
 import { foldText, formatClock, formatDuration } from './format'
 import { borderLabel, bubbleWidth, chatColumns } from './layout'
 import { DEFAULTS, readSettings } from './settings'
 import { measureText, splitSegments } from './segments'
-import { toolSummary } from './summary'
+import { groupSummary, toolSummary } from './summary'
 
 const USER = {
   plugin: 'chat-bubbles',
@@ -58,14 +60,21 @@ test('the ctrl+o view keeps the engine row', async ($, on) => {
   await ui.unmount()
 })
 
-test('a task notification keeps the engine row', async ($, on) => {
+test('a task notification draws as a centred system line', async ($, on) => {
   engineDraws(on)
   const ui = await $.ui.mount({
     ...USER,
-    props: { ...USER.props, origin: { kind: 'task-notification' } },
+    props: {
+      ...USER.props,
+      text: 'Background command "npm test" completed\nexit 0',
+      origin: { kind: 'task-notification' },
+    },
   })
 
-  expect(await ui.find({ type: 'Text', text: /engine/ })).toBeTruthy()
+  expect((await ui.find({ type: 'Text', text: /Background/ }))?.text).toBe(
+    '╶ Background command "npm test" completed ╴',
+  )
+  expect(await ui.find({ type: 'Text', text: /engine/ })).toBeFalsy()
   await ui.unmount()
 })
 
@@ -184,20 +193,139 @@ test('a running or failed tool call keeps the engine row', async ($, on) => {
   }
 })
 
-test('a plain tool result is hidden, a diff is kept', async ($, on) => {
+test('tool results are hidden, failed or ctrl+o ones kept', async ($, on) => {
   engineDraws(on)
-  const hidden = await $.ui.mount(TOOL_RESULT)
 
-  expect(await hidden.find({ type: 'Text', text: /engine/ })).toBeFalsy()
-  await hidden.unmount()
+  for (const tool of ['Bash', 'Edit']) {
+    const hidden = await $.ui.mount({
+      ...TOOL_RESULT,
+      props: { ...TOOL_RESULT.props, tool },
+    })
+    expect(await hidden.find({ type: 'Text', text: /engine/ })).toBeFalsy()
+    await hidden.unmount()
+  }
 
-  const kept = await $.ui.mount({
-    ...TOOL_RESULT,
-    props: { ...TOOL_RESULT.props, tool: 'Edit' },
+  for (const flag of ['isErrored', 'isExpanded'] as const) {
+    const kept = await $.ui.mount({
+      ...TOOL_RESULT,
+      props: { ...TOOL_RESULT.props, tool: 'Edit', [flag]: true },
+    })
+    expect(await kept.find({ type: 'Text', text: /engine/ })).toBeTruthy()
+    await kept.unmount()
+  }
+})
+
+const EDIT_OUTPUT = {
+  filePath: '/Users/me/mod/hooks/register.tsx',
+  structuredPatch: [
+    { oldStart: 1, oldLines: 2, newStart: 1, newLines: 3, lines: [' a', '-b', '+c', '+d'] },
+  ],
+}
+
+test('a finished edit draws as a diff chip', async ($, on) => {
+  engineDraws(on)
+  const ui = await $.ui.mount({
+    ...TOOL_USE,
+    props: {
+      ...TOOL_USE.props,
+      tool: 'Edit',
+      input: { file_path: EDIT_OUTPUT.filePath },
+      output: EDIT_OUTPUT,
+    },
   })
 
-  expect(await kept.find({ type: 'Text', text: /engine/ })).toBeTruthy()
-  await kept.unmount()
+  expect((await ui.find({ type: 'Text', text: /✎/ }))?.text).toBe(
+    '  ✎ …/hooks/register.tsx +2 −1',
+  )
+  await ui.unmount()
+})
+
+test('diff stats count patch lines, a new file its lines', () => {
+  expect(diffStat({}, EDIT_OUTPUT)).toEqual({
+    path: EDIT_OUTPUT.filePath,
+    added: 2,
+    removed: 1,
+  })
+  expect(
+    diffStat({ file_path: '/a.md' }, { type: 'create', content: 'x\ny\nz', structuredPatch: [] }),
+  ).toEqual({ path: '/a.md', added: 3, removed: null })
+  expect(diffStat({ notebook_path: '/n.ipynb' }, undefined)).toEqual({
+    path: '/n.ipynb',
+    added: 0,
+    removed: 0,
+  })
+  expect(diffStat({}, undefined)).toBeNull()
+  expect(diffChip({ path: 'a.md', added: 3, removed: null })).toBe('✎ a.md +3 new')
+  expect(shortPath('/x/y/z.ts')).toBe('…/y/z.ts')
+  expect(shortPath('y/z.ts')).toBe('y/z.ts')
+})
+
+test('the shadow is a darker shade of a hex fill, none for a theme name', () => {
+  expect(shade('#2b2420', 0.5)).toBe('#161210')
+  expect(shade('#fff', 0.5)).toBe('#808080')
+  expect(shade('claude', 0.5)).toBeNull()
+})
+
+const GROUP = {
+  plugin: 'chat-bubbles',
+  component: 'ToolGroup',
+  requestId: 'grp-1',
+  surface: 'terminal',
+  viewport: { columns: 100, rows: 40 },
+  props: {
+    calls: [
+      { tool: 'Read', input: {}, isRunning: false, isErrored: false, isInterrupted: false },
+      { tool: 'Grep', input: {}, isRunning: false, isErrored: false, isInterrupted: false },
+      { tool: 'Read', input: {}, isRunning: false, isErrored: false, isInterrupted: false },
+    ],
+    isActive: false,
+    isExpanded: false,
+    isCallsOnly: true,
+  },
+} as const
+
+test('a finished run of calls draws as one activity line', async ($, on) => {
+  engineDraws(on)
+  const ui = await $.ui.mount(GROUP)
+
+  expect((await ui.find({ type: 'Text', text: /⚙/ }))?.text).toBe('  ⚙ Read ×2 · Grep')
+  await ui.unmount()
+
+  const live = await $.ui.mount({ ...GROUP, props: { ...GROUP.props, isActive: true } })
+  expect(await live.find({ type: 'Text', text: /engine/ })).toBeTruthy()
+  await live.unmount()
+})
+
+test('group summaries count calls by tool in order', () => {
+  expect(groupSummary(['Bash', 'Read', 'Bash'])).toBe('Bash ×2 · Read')
+  expect(groupSummary([])).toBe('')
+})
+
+const COMMAND_OUTPUT = {
+  plugin: 'chat-bubbles',
+  component: 'CommandOutput',
+  requestId: 'cmd-1',
+  surface: 'terminal',
+  viewport: { columns: 100, rows: 40 },
+  props: { command: 'roadmap', args: '', text: 'Roadmap pane closed.', isErrored: false },
+} as const
+
+test('a one-line command output draws as a system line', async ($, on) => {
+  engineDraws(on)
+  const ui = await $.ui.mount(COMMAND_OUTPUT)
+  expect((await ui.find({ type: 'Text', text: /Roadmap/ }))?.text).toBe(
+    '╶ Roadmap pane closed. ╴',
+  )
+  await ui.unmount()
+
+  for (const props of [{ text: 'a\nb' }, { isErrored: true }]) {
+    const kept = await $.ui.mount({
+      ...COMMAND_OUTPUT,
+      props: { ...COMMAND_OUTPUT.props, ...props },
+    })
+    expect(await kept.find({ type: 'Text', text: /engine/ })).toBeTruthy()
+    await kept.unmount()
+  }
 })
 
 test('the spinner says Claude is typing, or working during tools', async ($, on) => {
@@ -365,8 +493,8 @@ test('a live turn ends in a time footer, an old one keeps the engine line', asyn
 
   await clock.advance(6000)
   const live = await $.ui.mount({ ...TURN, requestId: 'turn-2' })
-  expect((await live.find({ type: 'Text', text: /✓/ }))?.text).toMatch(
-    /^✓ \d{1,2}:\d{2} (AM|PM) · 2s$/,
+  expect((await live.find({ type: 'Text', text: /· 2s/ }))?.text).toMatch(
+    /^\d{1,2}:\d{2} (AM|PM) · 2s$/,
   )
   await live.unmount()
 })

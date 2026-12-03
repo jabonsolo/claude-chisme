@@ -1,6 +1,8 @@
 import { atom, read, update } from 'claude-code'
 import type { Elements, Register, RenderChildren } from 'claude-code'
 
+import { shade } from './colors'
+import { diffChip, diffStat } from './diffstat'
 import { foldText, formatClock, formatDuration } from './format'
 import {
   ASSISTANT_SHARE,
@@ -13,7 +15,7 @@ import {
 import { measureText, splitSegments } from './segments'
 import { readSettings } from './settings'
 import type { Speaker } from './settings'
-import { toolSummary } from './summary'
+import { groupSummary, toolSummary } from './summary'
 
 const USER_LABEL = 'You'
 const ASSISTANT_LABEL = 'Claude'
@@ -21,8 +23,10 @@ const AGENT_LABEL = 'Agent'
 const DEFAULT_COLUMNS = 80
 // Rows drawn this soon after a (re)load are old turns: their end time is unknown.
 const LOAD_SETTLE_MS = 5000
-// Results that carry what a person reviews (diffs) stay visible.
-const KEPT_RESULTS = new Set(['Edit', 'Write', 'MultiEdit', 'NotebookEdit'])
+// File-changing calls draw as a diff chip; ctrl+o shows the diff itself.
+const FILE_TOOLS = new Set(['Edit', 'Write', 'MultiEdit', 'NotebookEdit'])
+// How dark the depth edge is next to the bubble's fill.
+const SHADOW_FACTOR = 0.55
 const AGENT_TOOLS = new Set(['Agent', 'Task'])
 const USAGE = 'Usage: /chat [on|off]. With no argument it toggles the chat view.'
 
@@ -70,10 +74,12 @@ const bubble = ({ Box, Text }: Table, args: BubbleArgs) => {
     </Box>
   )
   // A depth edge one row down and one cell out on the bubble's own side (left
-  // for left bubbles, right for right ones), in the bubble's fill, so it reads
-  // as a raised box. The wrapper is sized exactly, so the strips can't stretch.
+  // for left bubbles, right for right ones), in a darker shade of the fill, so
+  // it reads as a drop shadow. The wrapper is sized exactly, so the strips
+  // can't stretch. A theme-name fill has no known shade: no edge then.
   const isRight = side === 'right'
-  const raised = (
+  const edge = shade(speaker.fill, SHADOW_FACTOR)
+  const raised = edge === null ? card : (
     <Box
       flexDirection="column"
       width={width + 1}
@@ -89,7 +95,7 @@ const bubble = ({ Box, Text }: Table, args: BubbleArgs) => {
         bottom={0}
         left={isRight ? width : 0}
         width={1}
-        backgroundColor={speaker.fill}
+        backgroundColor={edge}
       />
       <Box
         position="absolute"
@@ -97,7 +103,7 @@ const bubble = ({ Box, Text }: Table, args: BubbleArgs) => {
         left={isRight ? 1 : 0}
         width={width}
         height={1}
-        backgroundColor={speaker.fill}
+        backgroundColor={edge}
       />
     </Box>
   )
@@ -115,6 +121,31 @@ const bubble = ({ Box, Text }: Table, args: BubbleArgs) => {
       {raised}
     </Box>
   )
+}
+
+/**
+ * A row that isn't anyone's message (a task notice, a command's output): one
+ * dim line centred in the chat, like a messenger's date separator.
+ */
+const systemLine = ({ Box, Text }: Table, text: string, chatWidth: number) => (
+  <Box flexDirection="row" justifyContent="center" width={chatWidth}>
+    <Text dimColor wrap="truncate-end">
+      {`╶ ${text} ╴`}
+    </Text>
+  </Box>
+)
+
+/** A compact activity row under Claude's bubbles: `⚙ Bash · npm test`. */
+const activityLine = ({ Text }: Table, text: string) => (
+  <Text dimColor wrap="truncate-end">
+    {`  ${text}`}
+  </Text>
+)
+
+const oneLine = (text: string): string | null => {
+  const trimmed = text.trim()
+
+  return trimmed === '' || trimmed.includes('\n') ? null : trimmed
 }
 
 const asRecord = (input: unknown): Record<string, unknown> =>
@@ -173,8 +204,9 @@ export const register: Register = (on, options) => {
       const kind = e.props.origin.kind
       const from = e.props.from
       const isOwnPrompt = kind === 'composer'
+      const isNotice = kind === 'task-notification'
 
-      if ((!isOwnPrompt && from === undefined) || e.props.isExpanded) {
+      if ((!isOwnPrompt && !isNotice && from === undefined) || e.props.isExpanded) {
         return next(e)
       }
 
@@ -184,6 +216,13 @@ export const register: Register = (on, options) => {
 
       const table = $.ui.resolve(e)
       const chatWidth = chatColumns(e.viewport?.columns, settings.maxWidth)
+
+      if (isNotice) {
+        const headline = e.props.text.trim().split('\n')[0] ?? ''
+
+        return headline === '' ? next(e) : systemLine(table, headline, chatWidth)
+      }
+
       const speaker = isOwnPrompt ? settings.user : settings.agent
       const label = isOwnPrompt ? USER_LABEL : (from?.name ?? AGENT_LABEL)
       const side = isOwnPrompt ? settings.userSide : 'left'
@@ -287,7 +326,7 @@ export const register: Register = (on, options) => {
       return (
         <Box paddingLeft={AVATAR_COLUMNS + 1}>
           <Text dimColor>
-            ✓ {formatClock(at)} · {formatDuration(e.props.durationMs)}
+            {formatClock(at)} · {formatDuration(e.props.durationMs)}
           </Text>
         </Box>
       )
@@ -339,15 +378,20 @@ export const register: Register = (on, options) => {
         })
       }
 
+      if (FILE_TOOLS.has(e.props.tool)) {
+        const stat = diffStat(e.props.input, e.props.output)
+
+        if (stat !== null) {
+          return activityLine(table, diffChip(stat))
+        }
+      }
+
       const room = (e.viewport?.columns ?? DEFAULT_COLUMNS) - e.props.tool.length - 8
       const summary = toolSummary(e.props.input, room)
 
-      return (
-        <table.Text dimColor wrap="truncate-end">
-          {'  ⚙ '}
-          {e.props.tool}
-          {summary === '' ? '' : ` · ${summary}`}
-        </table.Text>
+      return activityLine(
+        table,
+        `⚙ ${e.props.tool}${summary === '' ? '' : ` · ${summary}`}`,
       )
     },
   ).catch((_, e, next) => next(e))
@@ -356,16 +400,50 @@ export const register: Register = (on, options) => {
     'ui.render',
     { component: 'ToolResult', surface: 'terminal' },
     async ($, e, next) => {
-      const isHideable =
-        !e.props.isExpanded && !e.props.isErrored && !KEPT_RESULTS.has(e.props.tool)
-
-      if (!isHideable || (await read($, isOff))) {
+      if (e.props.isExpanded || e.props.isErrored || (await read($, isOff))) {
         return next(e)
       }
 
       const { Box } = $.ui.resolve(e)
 
       return <Box />
+    },
+  ).catch((_, e, next) => next(e))
+
+  on(
+    'ui.render',
+    { component: 'ToolGroup', surface: 'terminal' },
+    async ($, e, next) => {
+      const { isActive, isExpanded, isCallsOnly, calls } = e.props
+
+      if (isActive || isExpanded || isCallsOnly !== true || calls.length === 0) {
+        return next(e)
+      }
+
+      if (await read($, isOff)) {
+        return next(e)
+      }
+
+      const table = $.ui.resolve(e)
+
+      return activityLine(table, `⚙ ${groupSummary(calls.map(call => call.tool))}`)
+    },
+  ).catch((_, e, next) => next(e))
+
+  on(
+    'ui.render',
+    { component: 'CommandOutput', surface: 'terminal' },
+    async ($, e, next) => {
+      const line = oneLine(e.props.text)
+
+      if (e.props.isErrored || line === null || (await read($, isOff))) {
+        return next(e)
+      }
+
+      const table = $.ui.resolve(e)
+      const chatWidth = chatColumns(e.viewport?.columns, settings.maxWidth)
+
+      return systemLine(table, line, chatWidth)
     },
   ).catch((_, e, next) => next(e))
 }
