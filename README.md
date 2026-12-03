@@ -9,6 +9,7 @@ A Claude Code mod that draws the terminal transcript as a messenger-style chat.
 - Your prompts: right-aligned bubbles labelled **You** with a `◉` avatar.
 - Claude's replies: left-aligned bubbles labelled **Claude** with a `✻` avatar. A block Claude Code shows as a summary (the text between two tool calls, cut short) is a bubble too. A reply split by tool calls draws one bubble per part; only the first carries the label; the others have a plain top border.
 - Code blocks in replies: syntax highlighted on their own background, with line numbers.
+- Links in replies: a bare URL is drawn as a link to itself, so one the bubble wraps stays one link. A reply holding a URL wider than the usual bubble gets the chat's whole width.
 - Teammates: a message from another agent or session draws as a `◆` bubble under the agent's name.
 - Tool calls and subagent runs: once finished they draw nothing, and their output is hidden; the chat shows only the conversation. Running calls keep the normal row, and ctrl+o shows everything. A failed or interrupted call, and a run of calls with a failed or denied one (or with other rows in it), fold into one notification line behind a teal bar, with what failed or wasn't run in amber (`› Read · Bash · 1 not run or failed`); a click opens it (`⌄`) and closes it again. Opened, a run lists its calls one per line (`› ✓ Bash · npm test`, `✗` failed, `⊘` interrupted), and a click on a call (or on a single failed call's line) opens a small framed window, 10 lines tall: the command highlighted as shell, then the output. A Read shows the file highlighted by its type, from the line it started at; Bash output stays plain. A transcript row can't scroll, so `▲` `▼` under the window page through a longer output. With **Tool calls** set to `compact`, each finished call is one dim line instead (`⚙ Bash · npm test`, `⚙ Read ×3 · Grep` for a folded run), and a subagent run is a `◆` bubble.
 - File changes: a finished Edit, Write or NotebookEdit folds into its diff chip behind a teal bar (`› ✎ …/hooks/register.tsx +12 −4`, `+40 new` for a new file); a click opens the diff, added lines green and removed ones red.
@@ -67,6 +68,7 @@ claude plugin test ~/.claude/mods/chat-bubbles
 - `hooks/segments.ts`: splits a reply into text and fenced code.
 - `hooks/layout.ts`, `hooks/format.ts`, `hooks/summary.ts`: widths, times, folding and tool-row summaries.
 - `hooks/diffstat.ts`: diff chips for compact tool rows.
+- `hooks/links.ts`: turns bare URLs into links and measures them.
 - `hooks/window.ts`: the text and paging of a call's output window.
 - `hooks/stamps.ts`: turn times kept per reply and matched to the end-of-turn line.
 - `types/index.d.ts`: the `$.state` contract (the `/chat` on/off flag, the turn times, the opened folds and where each output window is paged to).

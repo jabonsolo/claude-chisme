@@ -2,6 +2,7 @@ import { atom, read, update } from 'claude-code'
 import type { Elements, Register, RenderChildren } from 'claude-code'
 
 import { diffChip, diffStat } from './diffstat'
+import { linkify, longestUrl } from './links'
 import { foldText, formatClock, formatDuration } from './format'
 import {
   ASSISTANT_SHARE,
@@ -314,7 +315,7 @@ const activityLine = ({ Text }: Table, text: string) => (
 const segmentsBody = ({ Box, Code, Markdown }: Table, segments: Segment[], codeBackground: string) =>
   segments.map((segment, index) => {
     if (segment.kind === 'markdown') {
-      return <Markdown text={segment.text} />
+      return <Markdown text={linkify(segment.text)} />
     }
 
     const isFollowedByText = segments[index + 1]?.kind === 'markdown'
@@ -486,12 +487,14 @@ export const register: Register = (on, options) => {
       const footer = stamp === undefined ? null : stampLabel(stamp)
       // The border must hold the label at its left and the time at its right.
       const borderText = footer === null ? ASSISTANT_LABEL : `${ASSISTANT_LABEL}   ${footer}`
-      const width = bubbleWidth(
-        measureText(segments),
-        borderText,
-        chatWidth,
-        ASSISTANT_SHARE,
-      )
+      // A URL wider than the usual bubble gets the chat's whole width (less the
+      // shadow's column), so it wraps as little as it can.
+      const room = chatWidth - AVATAR_COLUMNS
+      const share =
+        longestUrl(e.props.text) + 4 > Math.floor(room * ASSISTANT_SHARE)
+          ? (room - 1) / room
+          : ASSISTANT_SHARE
+      const width = bubbleWidth(measureText(segments), borderText, chatWidth, share)
       const body = segmentsBody(table, segments, settings.codeBackground)
 
       return bubble(table, {
