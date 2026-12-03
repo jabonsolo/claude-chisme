@@ -11,8 +11,7 @@ A Claude Code mod that draws the terminal transcript as a messenger-style chat.
 - Code blocks in replies: syntax highlighted on their own background, with line numbers.
 - Teammates: a message from another agent or session draws as a `◆` bubble under the agent's name.
 - Tool calls and subagent runs: once finished they draw nothing, and their output is hidden; the chat shows only the conversation. Running, failed and interrupted calls keep the normal row, and ctrl+o shows everything. With **Tool calls** set to `compact`, each finished call is one dim line instead (`⚙ Bash · npm test`, `⚙ Read ×3 · Grep` for a folded run, `✎ …/hooks/register.tsx +12 −4` for a file change), and a subagent run is a `◆` bubble.
-- Slash commands: the output draws as a filled card centred in the chat. A failed command keeps the normal row.
-- Background task notices: one dim line on the left, in line with the bubbles, marked by a bar in the agents' colour (`▌ Background command completed`).
+- Notifications: a background task's notice and a slash command's output draw on the left, in line with the bubbles, behind a bar in the agents' colour (`▌ Background command completed`). A notice is one dim line; a command's output keeps its markdown. A failed command keeps the normal row.
 - Long messages fold after 15 lines, with `… +N lines (ctrl+o to see all)`.
 - The spinner reads "Claude is typing…" or "Claude is working…".
 - Turn times: a turn's end time and length sit in the bottom-right corner of its last Claude bubble (`╰── 1:50 PM · 11s ─╯`), and the end-of-turn line goes. The times are kept with the conversation, so a resume brings them back. A turn with no time recorded (from before the mod loaded, or one ended by a reload of the mod) keeps a dim line under the bubble with its length, such as `16s`.
@@ -40,7 +39,6 @@ In `/config`, under chat-bubbles:
 | Border colors: you / Claude / agents | `suggestion` / `claude` / `permission` |
 | Fills: you / Claude / agents | `#1f2d3d` / `#2b2420` / `#2a2438` |
 | Code block background | `#3a3f4b` |
-| Command output fill | `#26303d` |
 
 Colors take hex or a Claude Code theme color name. The fills are tuned for a dark terminal.
 

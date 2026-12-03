@@ -33,13 +33,3 @@ export const isStamped = (stamps: Stamps, durationMs: number): boolean =>
   Object.values(stamps).some(
     ([, ms]) => Math.abs(ms - durationMs) <= DURATION_SLACK_MS,
   )
-
-/** Whether an assistant row's blocks hold text, the part a bubble draws. */
-export const hasText = (content: unknown): boolean =>
-  Array.isArray(content) &&
-  content.some(block => {
-    const record =
-      typeof block === 'object' && block !== null ? (block as Record<string, unknown>) : {}
-
-    return record.type === 'text' && typeof record.text === 'string' && record.text.trim() !== ''
-  })

@@ -6,7 +6,7 @@ import { foldText, formatClock, formatDuration } from './format'
 import { borderLabel, bubbleWidth, chatColumns } from './layout'
 import { DEFAULTS, readSettings } from './settings'
 import { measureText, splitSegments } from './segments'
-import { addStamp, hasText, isStamped, stampLabel } from './stamps'
+import { addStamp, isStamped, stampLabel } from './stamps'
 import { groupSummary, toolSummary } from './summary'
 
 const USER = {
@@ -60,7 +60,7 @@ test('the ctrl+o view keeps the engine row', async ($, on) => {
   await ui.unmount()
 })
 
-test('a task notification draws as a notice line on the left', async ($, on) => {
+test('a task notification draws as a notification on the left', async ($, on) => {
   engineDraws(on)
   const ui = await $.ui.mount({
     ...USER,
@@ -74,7 +74,8 @@ test('a task notification draws as a notice line on the left', async ($, on) => 
   expect((await ui.find({ type: 'Text', text: /Background/ }))?.text).toBe(
     'Background command "npm test" completed',
   )
-  expect(await ui.find({ type: 'Text', text: /▌/ })).toBeTruthy()
+  const boxes = await ui.findAll({ type: 'Box' })
+  expect(boxes.some(box => box.props.backgroundColor === 'permission')).toBe(true)
   expect(await ui.find({ type: 'Text', text: /engine/ })).toBeFalsy()
   await ui.unmount()
 })
@@ -320,7 +321,7 @@ const COMMAND_OUTPUT = {
   props: { command: 'roadmap', args: '', text: 'Roadmap pane closed.', isErrored: false },
 } as const
 
-test('a command output draws as a filled card of the output only', async ($, on) => {
+test('a command output draws as a notification of the output only', async ($, on) => {
   engineDraws(on)
   const ui = await $.ui.mount(COMMAND_OUTPUT)
   expect(await ui.find({ type: 'Text', text: /roadmap/ })).toBeFalsy()
@@ -328,7 +329,7 @@ test('a command output draws as a filled card of the output only', async ($, on)
     text: 'Roadmap pane closed.',
   })
   const boxes = await ui.findAll({ type: 'Box' })
-  expect(boxes.some(box => box.props.backgroundColor === '#26303d')).toBe(true)
+  expect(boxes.some(box => box.props.backgroundColor === 'permission')).toBe(true)
   await ui.unmount()
 
   for (const props of [{ text: '  ' }, { isErrored: true }]) {
@@ -591,12 +592,8 @@ test('a reply carries its turn time in its bottom border', async ($, on) => {
   on('turn.complete', () => ({ text: '' }))
   mock.clock(on, { now: new Date(2026, 11, 3, 13, 50).getTime() })
 
-  await $.session.append({
-    uuid: 'msg-2',
-    door: 'response',
-    origin: { kind: 'model', model: 'claude' },
-    message: { type: 'assistant', role: 'assistant', content: [{ type: 'text', text: 'Done.' }] },
-  })
+  const first = await $.ui.mount(ASSISTANT)
+  await first.unmount()
   await $.turn.complete({
     answer: 'Done.',
     durationMs: 11_000,
@@ -621,7 +618,4 @@ test('stamps keep the newest turns and match a footer by length', () => {
   expect(isStamped(kept, 31_500)).toBe(true)
   expect(isStamped(kept, 40_000)).toBe(false)
   expect(stampLabel([new Date(2026, 0, 1, 9, 5).getTime(), 65_000])).toBe('9:05 AM · 1m 5s')
-  expect(hasText([{ type: 'tool_use' }, { type: 'text', text: 'hi' }])).toBe(true)
-  expect(hasText([{ type: 'text', text: '  ' }])).toBe(false)
-  expect(hasText('x')).toBe(false)
 })

@@ -77,12 +77,6 @@
         "hidden",
         "compact"
       ]
-    },
-    "systemFill": {
-      "type": "string",
-      "title": "Command output fill",
-      "description": "Background of slash-command output cards, as hex.",
-      "default": "#26303d"
     }
   }
 }

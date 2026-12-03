@@ -14,7 +14,7 @@ import {
 import { measureText, splitSegments } from './segments'
 import { readSettings } from './settings'
 import type { Speaker } from './settings'
-import { addStamp, hasText, isStamped, stampLabel } from './stamps'
+import { addStamp, isStamped, stampLabel } from './stamps'
 import { groupSummary, toolSummary } from './summary'
 
 const USER_LABEL = 'You'
@@ -25,8 +25,6 @@ const DEFAULT_COLUMNS = 80
 const LOAD_SETTLE_MS = 5000
 // File-changing calls draw as a diff chip; ctrl+o shows the diff itself.
 const FILE_TOOLS = new Set(['Edit', 'Write', 'MultiEdit', 'NotebookEdit'])
-// Widest a command's output card gets, as a share of the chat.
-const CARD_SHARE = 0.8
 const AGENT_TOOLS = new Set(['Agent', 'Task'])
 const USAGE = 'Usage: /chat [on|off]. With no argument it toggles the chat view.'
 
@@ -135,38 +133,18 @@ const bubble = ({ Box, Text }: Table, args: BubbleArgs) => {
 }
 
 /**
- * A background task's notice: one line on the left, in line with the bubbles,
- * marked by a bar in the agents' colour, like a notification.
+ * A row that isn't anyone's message (a background task's notice, a slash
+ * command's output), drawn like a notification: on the left, in line with the
+ * bubbles, behind a bar in the agents' colour as tall as its text.
  */
-const noticeLine = ({ Box, Text }: Table, text: string, color: string) => (
-  <Box flexDirection="row" paddingLeft={AVATAR_COLUMNS + 1}>
-    <Text color={color}>▌ </Text>
-    <Text dimColor wrap="truncate-end">
-      {text}
-    </Text>
-  </Box>
+const notification = (table: Table, body: RenderChildren, color: string) => (
+  <table.Box flexDirection="row" paddingLeft={AVATAR_COLUMNS + 1}>
+    <table.Box width={1} flexShrink={0} backgroundColor={color} />
+    <table.Box flexDirection="column" paddingLeft={1} flexShrink={1}>
+      {body}
+    </table.Box>
+  </table.Box>
 )
-
-/**
- * A slash command's output: a filled card centred in the chat, the output as
- * markdown. The engine's echo above it already names the command.
- */
-const commandCard = (
-  { Box, Markdown }: Table,
-  args: { text: string; chatWidth: number; fill: string },
-) => {
-  const { text, chatWidth, fill } = args
-  const longest = Math.max(...text.split('\n').map(line => line.length))
-  const width = Math.min(Math.floor(chatWidth * CARD_SHARE), longest + 4)
-
-  return (
-    <Box flexDirection="row" justifyContent="center" width={chatWidth}>
-      <Box flexDirection="column" width={width} backgroundColor={fill} paddingX={2}>
-        <Markdown text={text} />
-      </Box>
-    </Box>
-  )
-}
 
 /** A compact activity row under Claude's bubbles: `⚙ Bash · npm test`. */
 const activityLine = ({ Text }: Table, text: string) => (
@@ -210,19 +188,10 @@ export const register: Register = (on, options) => {
     return next(e)
   })
 
-  // The last text row of the main loop's reply so far: the bubble a turn's
-  // end time goes on. A reload forgets it, so that turn keeps its footer.
+  // The newest reply bubble drawn: the one a turn's end time goes on. Rows
+  // seen before (a scroll, a redraw) don't count; a reload starts over.
+  const seenRows = new Set<string>()
   let lastTextRow: string | undefined
-
-  on('session.append', async ($, e, next) => {
-    const { message } = e
-
-    if (e.agentId === undefined && message.type === 'assistant' && hasText(message.content)) {
-      lastTextRow = e.uuid
-    }
-
-    return next(e)
-  })
 
   on('turn.complete', async ($, e, next) => {
     const rowId = lastTextRow
@@ -275,7 +244,17 @@ export const register: Register = (on, options) => {
       if (isNotice) {
         const headline = e.props.text.trim().split('\n')[0] ?? ''
 
-        return headline === '' ? next(e) : noticeLine(table, headline, settings.agent.color)
+        if (headline === '') {
+          return next(e)
+        }
+
+        const line = (
+          <table.Text dimColor wrap="truncate-end">
+            {headline}
+          </table.Text>
+        )
+
+        return notification(table, line, settings.agent.color)
       }
 
       const speaker = isOwnPrompt ? settings.user : settings.agent
@@ -302,7 +281,16 @@ export const register: Register = (on, options) => {
     'ui.render',
     { component: 'AssistantMessage', surface: 'terminal' },
     async ($, e, next) => {
-      if (e.props.isSummary || (await read($, isOff))) {
+      if (e.props.isSummary) {
+        return next(e)
+      }
+
+      if (!seenRows.has(e.requestId)) {
+        seenRows.add(e.requestId)
+        lastTextRow = e.requestId
+      }
+
+      if (await read($, isOff)) {
         return next(e)
       }
 
@@ -513,11 +501,9 @@ export const register: Register = (on, options) => {
         return next(e)
       }
 
-      return commandCard($.ui.resolve(e), {
-        text,
-        chatWidth: chatColumns(e.viewport?.columns, settings.maxWidth),
-        fill: settings.systemFill,
-      })
+      const table = $.ui.resolve(e)
+
+      return notification(table, <table.Markdown text={text} />, settings.agent.color)
     },
   ).catch((_, e, next) => next(e))
 }

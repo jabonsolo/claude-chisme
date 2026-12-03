@@ -7,8 +7,6 @@ export type Settings = {
   claude: Speaker
   agent: Speaker
   codeBackground: string
-  /** Background of slash-command output cards. */
-  systemFill: string
   /** hidden: finished tool rows draw nothing; compact: one dim line each. */
   toolRows: 'hidden' | 'compact'
   /** Columns the chat may use; 0 uses the whole terminal. */
@@ -23,7 +21,6 @@ export const DEFAULTS: Settings = {
   claude: { color: 'claude', fill: '#2b2420', avatar: '✻' },
   agent: { color: 'permission', fill: '#2a2438', avatar: '◆' },
   codeBackground: '#3a3f4b',
-  systemFill: '#26303d',
   toolRows: 'hidden',
   maxWidth: 0,
   userSide: 'right',
@@ -72,7 +69,6 @@ export const readSettings = (options: PluginOptions): Settings => ({
     fill: text(options, 'agentFill', DEFAULTS.agent.fill),
   },
   codeBackground: text(options, 'codeBackground', DEFAULTS.codeBackground),
-  systemFill: text(options, 'systemFill', DEFAULTS.systemFill),
   toolRows: options.toolRows === 'compact' ? 'compact' : 'hidden',
   maxWidth: width(options),
   userSide: options.userSide === 'left' ? 'left' : 'right',
