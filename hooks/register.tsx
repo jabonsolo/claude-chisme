@@ -121,13 +121,14 @@ const bubble = ({ Box, Text }: Table, args: BubbleArgs) => {
 }
 
 /**
- * A row that isn't anyone's message (a task notice, a command's output): one
- * dim line centred in the chat, like a messenger's date separator.
+ * A background task's notice: one line on the left, in line with the bubbles,
+ * marked by a bar in the agents' colour, like a notification.
  */
-const systemLine = ({ Box, Text }: Table, text: string, chatWidth: number) => (
-  <Box flexDirection="row" justifyContent="center" width={chatWidth}>
+const noticeLine = ({ Box, Text }: Table, text: string, color: string) => (
+  <Box flexDirection="row" paddingLeft={AVATAR_COLUMNS + 1}>
+    <Text color={color}>▌ </Text>
     <Text dimColor wrap="truncate-end">
-      {`╶ ${text} ╴`}
+      {text}
     </Text>
   </Box>
 )
@@ -232,7 +233,7 @@ export const register: Register = (on, options) => {
       if (isNotice) {
         const headline = e.props.text.trim().split('\n')[0] ?? ''
 
-        return headline === '' ? next(e) : systemLine(table, headline, chatWidth)
+        return headline === '' ? next(e) : noticeLine(table, headline, settings.agent.color)
       }
 
       const speaker = isOwnPrompt ? settings.user : settings.agent

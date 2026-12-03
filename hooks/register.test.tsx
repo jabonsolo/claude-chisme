@@ -59,7 +59,7 @@ test('the ctrl+o view keeps the engine row', async ($, on) => {
   await ui.unmount()
 })
 
-test('a task notification draws as a centred system line', async ($, on) => {
+test('a task notification draws as a notice line on the left', async ($, on) => {
   engineDraws(on)
   const ui = await $.ui.mount({
     ...USER,
@@ -71,8 +71,9 @@ test('a task notification draws as a centred system line', async ($, on) => {
   })
 
   expect((await ui.find({ type: 'Text', text: /Background/ }))?.text).toBe(
-    '╶ Background command "npm test" completed ╴',
+    'Background command "npm test" completed',
   )
+  expect(await ui.find({ type: 'Text', text: /▌/ })).toBeTruthy()
   expect(await ui.find({ type: 'Text', text: /engine/ })).toBeFalsy()
   await ui.unmount()
 })
