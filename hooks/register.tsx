@@ -69,21 +69,44 @@ const bubble = ({ Box, Text }: Table, args: BubbleArgs) => {
       )}
     </Box>
   )
-  // A depth edge one cell left and one row down, in the bubble's own fill, so
-  // the bubble reads as a raised box. The wrapper is sized exactly, so the
-  // strips can't stretch past the bubble.
+  // A depth edge one row down and one cell out on the bubble's own side (left
+  // for left bubbles, right for right ones), in the bubble's fill, so it reads
+  // as a raised box. The wrapper is sized exactly, so the strips can't stretch.
+  const isRight = side === 'right'
   const raised = (
-    <Box flexDirection="column" width={width + 1} paddingLeft={1} paddingBottom={1} flexShrink={0}>
+    <Box
+      flexDirection="column"
+      width={width + 1}
+      paddingLeft={isRight ? 0 : 1}
+      paddingRight={isRight ? 1 : 0}
+      paddingBottom={1}
+      flexShrink={0}
+    >
       {card}
-      <Box position="absolute" top={1} bottom={0} left={0} width={1} backgroundColor={speaker.fill} />
-      <Box position="absolute" bottom={0} left={0} width={width} height={1} backgroundColor={speaker.fill} />
+      <Box
+        position="absolute"
+        top={1}
+        bottom={0}
+        left={isRight ? width : 0}
+        width={1}
+        backgroundColor={speaker.fill}
+      />
+      <Box
+        position="absolute"
+        bottom={0}
+        left={isRight ? 1 : 0}
+        width={width}
+        height={1}
+        backgroundColor={speaker.fill}
+      />
     </Box>
   )
 
-  return side === 'right' ? (
+  // The right bubble's shadow takes the column the spacer used, so the card
+  // itself stays where it was.
+  return isRight ? (
     <Box flexDirection="row" justifyContent="flex-end" width={chatWidth}>
       {raised}
-      <Box width={1} />
       {gutter}
     </Box>
   ) : (

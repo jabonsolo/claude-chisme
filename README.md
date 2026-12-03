@@ -5,7 +5,7 @@ A Claude Code mod that draws the terminal transcript as a messenger-style chat.
 ## What it does
 
 - Every bubble carries its label in its top border, card style, right after the corner: avatar and name in the speaker's colour, bold, then the border (`╭✻ Claude ───╮`). A name too long for the bubble is cut with `…`. The two columns beside the bubble stay blank.
-- Each bubble sits raised: a one-cell edge on its left and bottom, in the bubble's own fill.
+- Each bubble sits raised: a one-cell edge below it and on its outer side (left for Claude and agents, right for your own bubbles when they sit right), in the bubble's own fill.
 - Your prompts: right-aligned bubbles labelled **You** with a `◉` avatar.
 - Claude's replies: left-aligned bubbles labelled **Claude** with a `✻` avatar. A reply split by tool calls draws one bubble per part; only the first carries the label; the others have a plain top border.
 - Code blocks in replies: syntax highlighted on their own background, with line numbers.
