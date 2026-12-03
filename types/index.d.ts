@@ -9,6 +9,8 @@ declare module 'claude-code' {
       stamps: ChatBubblesStamps
       /** Folded rows opened with a click, by row id. */
       opened: string[]
+      /** Where each opened output window is scrolled to, by window key. */
+      scrolled: Record<string, number>
     }
   }
 }

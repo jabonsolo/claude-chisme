@@ -16,6 +16,7 @@ import { readSettings } from './settings'
 import type { Speaker } from './settings'
 import { addStamp, isStamped, stampLabel } from './stamps'
 import { groupSummary, toolSummary } from './summary'
+import { callText, windowOf } from './window'
 
 const USER_LABEL = 'You'
 const ASSISTANT_LABEL = 'Claude'
@@ -33,6 +34,12 @@ const stamps = atom({ plugin: 'chat-bubbles', key: 'stamps' } as const, {})
 // Folded rows the person opened with a click, by row id.
 const opened = atom({ plugin: 'chat-bubbles', key: 'opened' } as const, [] as string[])
 const MAX_OPENED = 200
+// Where each opened output window is scrolled to, by window key.
+const scrolled = atom({ plugin: 'chat-bubbles', key: 'scrolled' } as const, {} as Record<string, number>)
+// Lines an output window shows at once; ▲ ▼ page through the rest.
+const WINDOW_LINES = 10
+// Columns the fold's indent, bar and window border take beside the output.
+const WINDOW_INSET = 12
 // The bar of a folded row whose calls failed or were denied.
 const FAILED_COLOR = 'error'
 
@@ -157,34 +164,99 @@ const toggleOpen = (list: string[], rowId: string): string[] =>
     ? list.filter(id => id !== rowId)
     : [...list, rowId].slice(-MAX_OPENED)
 
+type Dollar = Parameters<typeof update>[0]
+
+/** A line that opens and closes what's under it: `› text`, then `⌄ text`. */
+const foldButton = ($: Dollar, table: Table, rowId: string, text: string, isOpen: boolean) => (
+  <table.Button
+    key={`fold:${rowId}`}
+    plain
+    dimColor
+    onPress={() => update($, opened, list => toggleOpen(list, rowId))}
+  >
+    {`${isOpen ? '⌄' : '›'} ${text}`}
+  </table.Button>
+)
+
 /**
- * A notification that folds the engine's row into one line, `› text`. A click
- * opens it (`⌄ text`) with the engine's row under it, and closes it again.
+ * A notification folded into one line. A click opens it, with `content`
+ * under the line inside the notification, and closes it again.
  */
 const foldedRow = (
-  $: Parameters<typeof update>[0],
+  $: Dollar,
   table: Table,
-  args: { rowId: string; text: string; color: string; isOpen: boolean; full: RenderChildren },
+  args: { rowId: string; text: string; color: string; isOpen: boolean; content: RenderChildren },
 ) => {
-  const { rowId, text, color, isOpen, full } = args
-  const header = (
-    <table.Button
-      key={`fold:${rowId}`}
-      plain
-      dimColor
-      onPress={() => update($, opened, list => toggleOpen(list, rowId))}
-    >
-      {`${isOpen ? '⌄' : '›'} ${text}`}
-    </table.Button>
+  const { rowId, text, color, isOpen, content } = args
+  const body = (
+    <table.Box flexDirection="column">
+      {foldButton($, table, rowId, text, isOpen)}
+      {isOpen ? content : null}
+    </table.Box>
   )
 
+  return notification(table, body, color)
+}
+
+/**
+ * A call's command and output in a small framed window, `WINDOW_LINES` tall.
+ * A transcript row can't scroll, so ▲ ▼ page through a longer output.
+ */
+const outputWindow = (
+  $: Dollar,
+  table: Table,
+  args: { windowKey: string; text: string; offset: number; width: number },
+) => {
+  const { windowKey, text, width } = args
+  const shown = windowOf(text, args.offset, WINDOW_LINES)
+  const isLong = shown.total > WINDOW_LINES
+  const move = (by: number) =>
+    update($, scrolled, held => ({
+      ...held,
+      [windowKey]: windowOf(text, (held[windowKey] ?? 0) + by, WINDOW_LINES).offset,
+    }))
+  const last = shown.offset + shown.lines.length
+
   return (
-    <table.Box flexDirection="column">
-      {notification(table, header, color)}
-      {isOpen ? full : null}
+    <table.Box flexDirection="column" width={width}>
+      <table.Box
+        flexDirection="column"
+        borderStyle="round"
+        borderDimColor
+        paddingX={1}
+        width={width}
+      >
+        {shown.lines.map(line => (
+          <table.Text wrap="truncate-end">{line === '' ? ' ' : line}</table.Text>
+        ))}
+      </table.Box>
+      {isLong ? (
+        <table.Box flexDirection="row" gap={1} paddingLeft={2}>
+          <table.Text dimColor>{`lines ${shown.offset + 1}–${last} of ${shown.total}`}</table.Text>
+          <table.Button key={`up:${windowKey}`} plain onPress={() => move(-WINDOW_LINES)}>
+            ▲
+          </table.Button>
+          <table.Button key={`down:${windowKey}`} plain onPress={() => move(WINDOW_LINES)}>
+            ▼
+          </table.Button>
+        </table.Box>
+      ) : null}
     </table.Box>
   )
 }
+
+type CallView = {
+  key: string
+  tool: string
+  input: unknown
+  output: unknown
+  outcome: 'ok' | 'failed' | 'interrupted'
+}
+
+const OUTCOME_MARK = { ok: '✓', failed: '✗', interrupted: '⊘' } as const
+
+const outcomeOf = (call: { isErrored: boolean; isInterrupted: boolean }) =>
+  call.isInterrupted ? 'interrupted' : call.isErrored ? 'failed' : 'ok'
 
 /** A compact activity row under Claude's bubbles: `⚙ Bash · npm test`. */
 const activityLine = ({ Text }: Table, text: string) => (
@@ -454,12 +526,19 @@ export const register: Register = (on, options) => {
         const summary = toolSummary(e.props.input, room)
         const outcome = isInterrupted ? 'interrupted' : 'failed'
 
+        const chatWidth = chatColumns(e.viewport?.columns, settings.maxWidth)
+
         return foldedRow($, table, {
           rowId: e.requestId,
           text: `${e.props.tool}${summary === '' ? '' : ` · ${summary}`} · ${outcome}`,
           color: FAILED_COLOR,
           isOpen: (await read($, opened)).includes(e.requestId),
-          full: await next(e),
+          content: outputWindow($, table, {
+            windowKey: e.requestId,
+            text: callText(e.props.input, e.props.output, outcome),
+            offset: (await read($, scrolled))[e.requestId] ?? 0,
+            width: chatWidth - WINDOW_INSET,
+          }),
         })
       }
 
@@ -535,13 +614,44 @@ export const register: Register = (on, options) => {
       // a memory's): one folded notification line.
       if (isCallsOnly !== true || failed > 0) {
         const tools = groupSummary(calls.map(call => call.tool))
+        const openRows = await read($, opened)
+        const offsets = await read($, scrolled)
+        const chatWidth = chatColumns(e.viewport?.columns, settings.maxWidth)
+        const room = chatWidth - WINDOW_INSET - 12
+        const views: CallView[] = calls.map((call, index) => ({
+          key: `${e.requestId}:${call.tool_use_id ?? index}`,
+          tool: call.tool,
+          input: call.input,
+          output: call.output,
+          outcome: outcomeOf(call),
+        }))
+        // One line per call, each opening its own output window.
+        const content = views.map(view => {
+          const summary = toolSummary(view.input, room - view.tool.length)
+          const isOpen = openRows.includes(view.key)
+          const label = `${OUTCOME_MARK[view.outcome]} ${view.tool}${summary === '' ? '' : ` · ${summary}`}`
+
+          return (
+            <table.Box flexDirection="column" paddingLeft={2}>
+              {foldButton($, table, view.key, label, isOpen)}
+              {isOpen
+                ? outputWindow($, table, {
+                    windowKey: view.key,
+                    text: callText(view.input, view.output, view.outcome),
+                    offset: offsets[view.key] ?? 0,
+                    width: chatWidth - WINDOW_INSET - 2,
+                  })
+                : null}
+            </table.Box>
+          )
+        })
 
         return foldedRow($, table, {
           rowId: e.requestId,
           text: failed > 0 ? `${tools} · ${failed} not run or failed` : tools,
           color: failed > 0 ? FAILED_COLOR : settings.agent.color,
-          isOpen: (await read($, opened)).includes(e.requestId),
-          full: await next(e),
+          isOpen: openRows.includes(e.requestId),
+          content,
         })
       }
 

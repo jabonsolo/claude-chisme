@@ -8,6 +8,7 @@ import { DEFAULTS, readSettings } from './settings'
 import { measureText, splitSegments } from './segments'
 import { addStamp, isStamped, stampLabel } from './stamps'
 import { groupSummary, toolSummary } from './summary'
+import { callText, windowOf } from './window'
 
 const USER = {
   plugin: 'chat-bubbles',
@@ -215,7 +216,8 @@ test('a failed tool call folds into a line a click opens', async ($, on) => {
 
     await ui.press({ key: 'fold:tu-1' })
     expect((await ui.find({ type: 'Button' }))?.text).toMatch(/^⌄ /)
-    expect(await ui.find({ type: 'Text', text: /engine/ })).toBeTruthy()
+    expect((await ui.find({ type: 'Text', text: /^\$ / }))?.text).toMatch(/^\$ npm +run lint$/)
+    expect(await ui.find({ type: 'Text', text: /engine/ })).toBeFalsy()
 
     await ui.press({ key: 'fold:tu-1' })
     await ui.unmount()
@@ -641,7 +643,42 @@ test('a run with a denied call folds into one line', async ($, on) => {
   const ui = await $.ui.mount({ ...GROUP, props: { ...GROUP.props, calls, isCallsOnly: false } })
 
   expect((await ui.find({ type: 'Button' }))?.text).toBe('› Read · Bash · 1 not run or failed')
+
+  await ui.press({ key: 'fold:grp-1' })
+  const lines = (await ui.findAll({ type: 'Button' })).map(button => button.text)
+  expect(lines).toEqual(['⌄ Read · Bash · 1 not run or failed', '› ✓ Read', '› ✗ Bash'])
+
+  await ui.press({ key: 'fold:grp-1:1' })
+  expect(await ui.find({ type: 'Text', text: /failed, no output/ })).toBeTruthy()
+  expect(await ui.find({ type: 'Text', text: /engine/ })).toBeFalsy()
   await ui.unmount()
+})
+
+test('a long output pages ten lines at a time', async ($, on) => {
+  engineDraws(on)
+  const stdout = Array.from({ length: 25 }, (_, index) => `line ${index + 1}`).join('\n')
+  const ui = await $.ui.mount({
+    ...TOOL_USE,
+    props: { ...TOOL_USE.props, isErrored: true, output: { stdout, stderr: '' } },
+  })
+
+  await ui.press({ key: 'fold:tu-1' })
+  expect((await ui.find({ type: 'Text', text: /^lines/ }))?.text).toBe('lines 1–10 of 26')
+
+  await ui.press({ key: 'down:tu-1' })
+  await ui.press({ key: 'down:tu-1' })
+  await ui.press({ key: 'down:tu-1' })
+  expect((await ui.find({ type: 'Text', text: /^lines/ }))?.text).toBe('lines 17–26 of 26')
+  expect(await ui.find({ type: 'Text', text: /^line 25$/ })).toBeTruthy()
+  await ui.unmount()
+})
+
+test('a call window shows the command, then the output or why there is none', () => {
+  expect(callText({ command: 'ls' }, { stdout: 'a\n', stderr: 'b' }, 'ok')).toBe('$ ls\na\nb')
+  expect(callText({ command: 'ls' }, undefined, 'failed')).toBe('$ ls\n(failed, no output)')
+  expect(callText({}, 'plain', 'ok')).toBe('plain')
+  expect(windowOf('a\nb\nc', 5, 2)).toEqual({ lines: ['b', 'c'], offset: 1, total: 3 })
+  expect(windowOf('a\nb', -3, 5)).toEqual({ lines: ['a', 'b'], offset: 0, total: 2 })
 })
 
 test('a summary block draws as a Claude bubble', async ($, on) => {
