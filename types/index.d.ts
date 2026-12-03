@@ -4,6 +4,11 @@ export type ChatBubblesStamps = Record<string, [number, number]>
 
 declare module 'claude-code' {
   interface PluginState {
-    'chat-bubbles': { isOff: ChatBubblesIsOff; stamps: ChatBubblesStamps }
+    'chat-bubbles': {
+      isOff: ChatBubblesIsOff
+      stamps: ChatBubblesStamps
+      /** Folded rows opened with a click, by row id. */
+      opened: string[]
+    }
   }
 }

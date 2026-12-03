@@ -7,10 +7,10 @@ A Claude Code mod that draws the terminal transcript as a messenger-style chat.
 - Every bubble carries its label in its top border, card style, right after the corner: avatar and name in the speaker's colour, bold, then the border (`╭✻ Claude ───╮`). A name too long for the bubble is cut with `…`. The two columns beside the bubble stay blank.
 - Each bubble sits raised: a one-cell edge below it and on its outer side (left for Claude and agents, right for your own bubbles when they sit right), in the bubble's own fill.
 - Your prompts: right-aligned bubbles labelled **You** with a `◉` avatar.
-- Claude's replies: left-aligned bubbles labelled **Claude** with a `✻` avatar. A reply split by tool calls draws one bubble per part; only the first carries the label; the others have a plain top border.
+- Claude's replies: left-aligned bubbles labelled **Claude** with a `✻` avatar. A block Claude Code shows as a summary (the text between two tool calls, cut short) is a bubble too. A reply split by tool calls draws one bubble per part; only the first carries the label; the others have a plain top border.
 - Code blocks in replies: syntax highlighted on their own background, with line numbers.
 - Teammates: a message from another agent or session draws as a `◆` bubble under the agent's name.
-- Tool calls and subagent runs: once finished they draw nothing, and their output is hidden; the chat shows only the conversation. Running, failed and interrupted calls keep the normal row, and ctrl+o shows everything. With **Tool calls** set to `compact`, each finished call is one dim line instead (`⚙ Bash · npm test`, `⚙ Read ×3 · Grep` for a folded run, `✎ …/hooks/register.tsx +12 −4` for a file change), and a subagent run is a `◆` bubble.
+- Tool calls and subagent runs: once finished they draw nothing, and their output is hidden; the chat shows only the conversation. Running calls keep the normal row, and ctrl+o shows everything. A failed or interrupted call, and a run of calls with a failed or denied one (or with other rows in it), fold into one notification line in the error colour (`› Read · Bash · 1 not run or failed`); a click opens it (`⌄`) with Claude Code's row under it, and closes it again. With **Tool calls** set to `compact`, each finished call is one dim line instead (`⚙ Bash · npm test`, `⚙ Read ×3 · Grep` for a folded run, `✎ …/hooks/register.tsx +12 −4` for a file change), and a subagent run is a `◆` bubble.
 - Notifications: a background task's notice and a slash command's output draw on the left, in line with the bubbles, behind a bar in the agents' colour (`▌ Background command completed`). A notice is one dim line; a command's output keeps its markdown. A failed command keeps the normal row.
 - Long messages fold after 15 lines, with `… +N lines (ctrl+o to see all)`.
 - The spinner reads "Claude is typing…" or "Claude is working…".
@@ -65,5 +65,5 @@ claude plugin test ~/.claude/mods/chat-bubbles
 - `hooks/layout.ts`, `hooks/format.ts`, `hooks/summary.ts`: widths, times, folding and tool-row summaries.
 - `hooks/diffstat.ts`: diff chips for compact tool rows.
 - `hooks/stamps.ts`: turn times kept per reply and matched to the end-of-turn line.
-- `types/index.d.ts`: the `$.state` contract (the `/chat` on/off flag, the turn times).
+- `types/index.d.ts`: the `$.state` contract (the `/chat` on/off flag, the turn times, the opened folds).
 - `.claude-plugin/types/` is written by Claude Code on each load and is not tracked.

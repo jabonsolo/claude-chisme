@@ -30,6 +30,11 @@ const USAGE = 'Usage: /chat [on|off]. With no argument it toggles the chat view.
 
 const isOff = atom({ plugin: 'chat-bubbles', key: 'isOff' } as const, false)
 const stamps = atom({ plugin: 'chat-bubbles', key: 'stamps' } as const, {})
+// Folded rows the person opened with a click, by row id.
+const opened = atom({ plugin: 'chat-bubbles', key: 'opened' } as const, [] as string[])
+const MAX_OPENED = 200
+// The bar of a folded row whose calls failed or were denied.
+const FAILED_COLOR = 'error'
 
 type Table = Elements['terminal']
 
@@ -145,6 +150,41 @@ const notification = (table: Table, body: RenderChildren, color: string) => (
     </table.Box>
   </table.Box>
 )
+
+/** Opens a folded row, or closes it again. */
+const toggleOpen = (list: string[], rowId: string): string[] =>
+  list.includes(rowId)
+    ? list.filter(id => id !== rowId)
+    : [...list, rowId].slice(-MAX_OPENED)
+
+/**
+ * A notification that folds the engine's row into one line, `› text`. A click
+ * opens it (`⌄ text`) with the engine's row under it, and closes it again.
+ */
+const foldedRow = (
+  $: Parameters<typeof update>[0],
+  table: Table,
+  args: { rowId: string; text: string; color: string; isOpen: boolean; full: RenderChildren },
+) => {
+  const { rowId, text, color, isOpen, full } = args
+  const header = (
+    <table.Button
+      key={`fold:${rowId}`}
+      plain
+      dimColor
+      onPress={() => update($, opened, list => toggleOpen(list, rowId))}
+    >
+      {`${isOpen ? '⌄' : '›'} ${text}`}
+    </table.Button>
+  )
+
+  return (
+    <table.Box flexDirection="column">
+      {notification(table, header, color)}
+      {isOpen ? full : null}
+    </table.Box>
+  )
+}
 
 /** A compact activity row under Claude's bubbles: `⚙ Bash · npm test`. */
 const activityLine = ({ Text }: Table, text: string) => (
@@ -281,10 +321,6 @@ export const register: Register = (on, options) => {
     'ui.render',
     { component: 'AssistantMessage', surface: 'terminal' },
     async ($, e, next) => {
-      if (e.props.isSummary) {
-        return next(e)
-      }
-
       if (!seenRows.has(e.requestId)) {
         seenRows.add(e.requestId)
         lastTextRow = e.requestId
@@ -408,8 +444,23 @@ export const register: Register = (on, options) => {
       const { isExpanded, isRunning, isErrored, isInterrupted } = e.props
       const isPlain = !isExpanded && !isRunning && !isErrored && !isInterrupted
 
-      if (!isPlain || (await read($, isOff))) {
+      if (isExpanded || isRunning || (await read($, isOff))) {
         return next(e)
+      }
+
+      if (!isPlain) {
+        const table = $.ui.resolve(e)
+        const room = (e.viewport?.columns ?? DEFAULT_COLUMNS) - e.props.tool.length - 24
+        const summary = toolSummary(e.props.input, room)
+        const outcome = isInterrupted ? 'interrupted' : 'failed'
+
+        return foldedRow($, table, {
+          rowId: e.requestId,
+          text: `${e.props.tool}${summary === '' ? '' : ` · ${summary}`} · ${outcome}`,
+          color: FAILED_COLOR,
+          isOpen: (await read($, opened)).includes(e.requestId),
+          full: await next(e),
+        })
       }
 
       const table = $.ui.resolve(e)
@@ -473,15 +524,26 @@ export const register: Register = (on, options) => {
     async ($, e, next) => {
       const { isActive, isExpanded, isCallsOnly, calls } = e.props
 
-      if (isActive || isExpanded || isCallsOnly !== true || calls.length === 0) {
-        return next(e)
-      }
-
-      if (await read($, isOff)) {
+      if (isActive || isExpanded || calls.length === 0 || (await read($, isOff))) {
         return next(e)
       }
 
       const table = $.ui.resolve(e)
+      const failed = calls.filter(call => call.isErrored || call.isInterrupted).length
+
+      // A run with a failed or denied call, or rows beside its calls (a hook's,
+      // a memory's): one folded notification line.
+      if (isCallsOnly !== true || failed > 0) {
+        const tools = groupSummary(calls.map(call => call.tool))
+
+        return foldedRow($, table, {
+          rowId: e.requestId,
+          text: failed > 0 ? `${tools} · ${failed} not run or failed` : tools,
+          color: failed > 0 ? FAILED_COLOR : settings.agent.color,
+          isOpen: (await read($, opened)).includes(e.requestId),
+          full: await next(e),
+        })
+      }
 
       if (settings.toolRows === 'hidden') {
         return <table.Box />

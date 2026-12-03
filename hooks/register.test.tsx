@@ -196,16 +196,28 @@ test('finished tool calls, runs and subagents draw nothing by default', async ($
   }
 })
 
-test('a running or failed tool call keeps the engine row', async ($, on) => {
+test('a running tool call keeps the engine row', async ($, on) => {
+  engineDraws(on)
+  const ui = await $.ui.mount({ ...TOOL_USE, props: { ...TOOL_USE.props, isRunning: true } })
+
+  expect(await ui.find({ type: 'Text', text: /engine/ })).toBeTruthy()
+  await ui.unmount()
+})
+
+test('a failed tool call folds into a line a click opens', async ($, on) => {
   engineDraws(on)
 
-  for (const flag of ['isRunning', 'isErrored', 'isInterrupted'] as const) {
-    const ui = await $.ui.mount({
-      ...TOOL_USE,
-      props: { ...TOOL_USE.props, [flag]: true },
-    })
+  for (const [flag, outcome] of [['isErrored', 'failed'], ['isInterrupted', 'interrupted']] as const) {
+    const ui = await $.ui.mount({ ...TOOL_USE, props: { ...TOOL_USE.props, [flag]: true } })
 
+    expect((await ui.find({ type: 'Button' }))?.text).toBe(`› Bash · npm run lint · ${outcome}`)
+    expect(await ui.find({ type: 'Text', text: /engine/ })).toBeFalsy()
+
+    await ui.press({ key: 'fold:tu-1' })
+    expect((await ui.find({ type: 'Button' }))?.text).toMatch(/^⌄ /)
     expect(await ui.find({ type: 'Text', text: /engine/ })).toBeTruthy()
+
+    await ui.press({ key: 'fold:tu-1' })
     await ui.unmount()
   }
 })
@@ -618,4 +630,30 @@ test('stamps keep the newest turns and match a footer by length', () => {
   expect(isStamped(kept, 31_500)).toBe(true)
   expect(isStamped(kept, 40_000)).toBe(false)
   expect(stampLabel([new Date(2026, 0, 1, 9, 5).getTime(), 65_000])).toBe('9:05 AM · 1m 5s')
+})
+
+test('a run with a denied call folds into one line', async ($, on) => {
+  engineDraws(on)
+  const calls = [
+    GROUP.props.calls[0],
+    { tool: 'Bash', input: {}, isRunning: false, isErrored: true, isInterrupted: false },
+  ]
+  const ui = await $.ui.mount({ ...GROUP, props: { ...GROUP.props, calls, isCallsOnly: false } })
+
+  expect((await ui.find({ type: 'Button' }))?.text).toBe('› Read · Bash · 1 not run or failed')
+  await ui.unmount()
+})
+
+test('a summary block draws as a Claude bubble', async ($, on) => {
+  engineDraws(on)
+  const ui = await $.ui.mount({
+    ...ASSISTANT,
+    props: { text: 'Three files passed review.', isFirstOfReply: false, isSummary: true },
+  })
+
+  expect(await ui.find({ type: 'Text', text: /engine/ })).toBeFalsy()
+  expect((await ui.find({ type: 'Markdown' }))?.props).toMatchObject({
+    text: 'Three files passed review.',
+  })
+  await ui.unmount()
 })
