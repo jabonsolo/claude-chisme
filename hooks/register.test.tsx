@@ -8,7 +8,7 @@ import { DEFAULTS, readSettings } from './settings'
 import { measureText, splitSegments } from './segments'
 import { addStamp, isStamped, stampLabel } from './stamps'
 import { groupSummary, toolSummary } from './summary'
-import { callText, windowOf } from './window'
+import { callView, noticeParts, windowOf } from './window'
 
 const USER = {
   plugin: 'chat-bubbles',
@@ -216,7 +216,8 @@ test('a failed tool call folds into a line a click opens', async ($, on) => {
 
     await ui.press({ key: 'fold:tu-1' })
     expect((await ui.find({ type: 'Button' }))?.text).toMatch(/^⌄ /)
-    expect((await ui.find({ type: 'Text', text: /^\$ / }))?.text).toMatch(/^\$ npm +run lint$/)
+    expect((await ui.find({ type: 'Code' }))?.props).toMatchObject({ language: 'bash' })
+    expect(String((await ui.find({ type: 'Code' }))?.props.source)).toMatch(/^\$ npm +run lint$/)
     expect(await ui.find({ type: 'Text', text: /engine/ })).toBeFalsy()
 
     await ui.press({ key: 'fold:tu-1' })
@@ -253,7 +254,7 @@ const EDIT_OUTPUT = {
   ],
 }
 
-test('a finished edit draws as a diff chip', { options: { toolRows: 'compact' } }, async ($, on) => {
+test('a finished edit folds into its diff chip, a click opens the diff', async ($, on) => {
   engineDraws(on)
   const ui = await $.ui.mount({
     ...TOOL_USE,
@@ -265,9 +266,12 @@ test('a finished edit draws as a diff chip', { options: { toolRows: 'compact' } 
     },
   })
 
-  expect((await ui.find({ type: 'Text', text: /✎/ }))?.text).toBe(
-    '  ✎ …/hooks/register.tsx +2 −1',
-  )
+  expect((await ui.find({ type: 'Button' }))?.text).toBe('› ✎ …/hooks/register.tsx +2 −1')
+
+  await ui.press({ key: 'fold:tu-1' })
+  expect((await ui.find({ type: 'Text', text: '+c' }))?.props.color).toBe('#8fbf7f')
+  expect((await ui.find({ type: 'Text', text: '-b' }))?.props.color).toBe('#d98c8c')
+  expect(await ui.find({ type: 'Text', text: /^@@ -1,2 \+1,3 @@$/ })).toBeTruthy()
   await ui.unmount()
 })
 
@@ -666,22 +670,51 @@ test('a long output pages ten lines at a time', async ($, on) => {
   })
 
   await ui.press({ key: 'fold:tu-1' })
-  expect((await ui.find({ type: 'Text', text: /^lines/ }))?.text).toBe('lines 1–10 of 26')
+  expect((await ui.find({ type: 'Text', text: /^lines/ }))?.text).toBe('lines 1–10 of 25')
 
   await ui.press({ key: 'down:tu-1' })
   await ui.press({ key: 'down:tu-1' })
   await ui.press({ key: 'down:tu-1' })
-  expect((await ui.find({ type: 'Text', text: /^lines/ }))?.text).toBe('lines 17–26 of 26')
+  expect((await ui.find({ type: 'Text', text: /^lines/ }))?.text).toBe('lines 16–25 of 25')
   expect(await ui.find({ type: 'Text', text: /^line 25$/ })).toBeTruthy()
   await ui.unmount()
 })
 
 test('a call window shows the command, then the output or why there is none', () => {
-  expect(callText({ command: 'ls' }, { stdout: 'a\n', stderr: 'b' }, 'ok')).toBe('$ ls\na\nb')
-  expect(callText({ command: 'ls' }, undefined, 'failed')).toBe('$ ls\n(failed, no output)')
-  expect(callText({}, 'plain', 'ok')).toBe('plain')
-  expect(windowOf('a\nb\nc', 5, 2)).toEqual({ lines: ['b', 'c'], offset: 1, total: 3 })
-  expect(windowOf('a\nb', -3, 5)).toEqual({ lines: ['a', 'b'], offset: 0, total: 2 })
+  expect(callView('Bash', { command: 'ls' }, { stdout: 'a\n', stderr: 'b' }, 'ok')).toEqual({
+    command: 'ls',
+    kind: 'plain',
+    path: null,
+    startLine: 1,
+    lines: ['a', 'b'],
+  })
+  expect(callView('Bash', { command: 'ls' }, undefined, 'failed').lines).toEqual([
+    '(failed, no output)',
+  ])
+  expect(
+    callView(
+      'Read',
+      { file_path: '/a.ts' },
+      { type: 'text', file: { filePath: '/a.ts', content: 'x\ny\n', startLine: 5 } },
+      'ok',
+    ),
+  ).toEqual({ command: null, kind: 'source', path: '/a.ts', startLine: 5, lines: ['x', 'y'] })
+  expect(callView('Write', {}, { filePath: '/n.md', content: '# n', structuredPatch: [] }, 'ok').kind).toBe(
+    'source',
+  )
+  expect(windowOf(['a', 'b', 'c'], 5, 2)).toEqual({ lines: ['b', 'c'], offset: 1, total: 3 })
+  expect(windowOf(['a', 'b'], -3, 5)).toEqual({ lines: ['a', 'b'], offset: 0, total: 2 })
+})
+
+test('a notice splits what ran from how it ended', () => {
+  expect(noticeParts('Background command "npm test" completed (exit code 0)')).toEqual({
+    head: 'Background command "npm test"',
+    tail: ' completed (exit code 0)',
+    isFailure: false,
+  })
+  expect(noticeParts('Background command "x" completed (exit code 2)').isFailure).toBe(true)
+  expect(noticeParts('Agent "y" failed').isFailure).toBe(true)
+  expect(noticeParts('Something else')).toEqual({ head: 'Something else', tail: '', isFailure: false })
 })
 
 test('a summary block draws as a Claude bubble', async ($, on) => {
@@ -695,5 +728,16 @@ test('a summary block draws as a Claude bubble', async ($, on) => {
   expect((await ui.find({ type: 'Markdown' }))?.props).toMatchObject({
     text: 'Three files passed review.',
   })
+  await ui.unmount()
+})
+
+test('code in a command output is highlighted like a reply', async ($, on) => {
+  engineDraws(on)
+  const ui = await $.ui.mount({
+    ...COMMAND_OUTPUT,
+    props: { ...COMMAND_OUTPUT.props, text: 'Run:\n```sh\nnpm test\n```' },
+  })
+
+  expect((await ui.find({ type: 'Code' }))?.props).toMatchObject({ source: 'npm test', language: 'sh' })
   await ui.unmount()
 })

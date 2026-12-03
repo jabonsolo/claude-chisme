@@ -12,11 +12,13 @@ import {
   chatColumns,
 } from './layout'
 import { measureText, splitSegments } from './segments'
+import type { Segment } from './segments'
 import { readSettings } from './settings'
 import type { Speaker } from './settings'
 import { addStamp, isStamped, stampLabel } from './stamps'
 import { groupSummary, toolSummary } from './summary'
-import { callText, windowOf } from './window'
+import { callView, noticeParts, windowOf } from './window'
+import type { CallView, Outcome } from './window'
 
 const USER_LABEL = 'You'
 const ASSISTANT_LABEL = 'Claude'
@@ -42,6 +44,9 @@ const WINDOW_LINES = 10
 const WINDOW_INSET = 12
 // What failed or wasn't run, in a folded row: amber, not the error red.
 const WARN_COLOR = '#d7a65f'
+// Added and removed lines in a diff window.
+const DIFF_ADDED = '#8fbf7f'
+const DIFF_REMOVED = '#d98c8c'
 
 /** A run of text in a folded line, in its own colour or the line's dim. */
 type Part = { text: string; color?: string }
@@ -207,22 +212,52 @@ const foldedRow = (
   return notification(table, body, color)
 }
 
+/** One page of a call's body: plain lines, highlighted source, or a coloured diff. */
+const windowBody = (table: Table, view: CallView, lines: string[], offset: number) => {
+  if (view.kind === 'source') {
+    return (
+      <table.Code
+        source={lines.join('\n')}
+        path={view.path ?? undefined}
+        startLine={view.startLine + offset}
+      />
+    )
+  }
+
+  return lines.map(line => {
+    const text = line === '' ? ' ' : line
+
+    if (view.kind === 'diff' && line.startsWith('@@')) {
+      return <table.Text dimColor wrap="truncate-end">{text}</table.Text>
+    }
+
+    if (view.kind === 'diff' && (line.startsWith('+') || line.startsWith('-'))) {
+      const color = line.startsWith('+') ? DIFF_ADDED : DIFF_REMOVED
+
+      return <table.Text color={color} wrap="truncate-end">{text}</table.Text>
+    }
+
+    return <table.Text wrap="truncate-end">{text}</table.Text>
+  })
+}
+
 /**
- * A call's command and output in a small framed window, `WINDOW_LINES` tall.
- * A transcript row can't scroll, so ▲ ▼ page through a longer output.
+ * A call in a small framed window: its command highlighted as shell, then its
+ * body, `WINDOW_LINES` at a time. A transcript row can't scroll, so ▲ ▼ page
+ * through a longer body.
  */
 const outputWindow = (
   $: Dollar,
   table: Table,
-  args: { windowKey: string; text: string; offset: number; width: number },
+  args: { windowKey: string; view: CallView; offset: number; width: number },
 ) => {
-  const { windowKey, text, width } = args
-  const shown = windowOf(text, args.offset, WINDOW_LINES)
+  const { windowKey, view, width } = args
+  const shown = windowOf(view.lines, args.offset, WINDOW_LINES)
   const isLong = shown.total > WINDOW_LINES
   const move = (by: number) =>
     update($, scrolled, held => ({
       ...held,
-      [windowKey]: windowOf(text, (held[windowKey] ?? 0) + by, WINDOW_LINES).offset,
+      [windowKey]: windowOf(view.lines, (held[windowKey] ?? 0) + by, WINDOW_LINES).offset,
     }))
   const last = shown.offset + shown.lines.length
 
@@ -235,9 +270,10 @@ const outputWindow = (
         paddingX={1}
         width={width}
       >
-        {shown.lines.map(line => (
-          <table.Text wrap="truncate-end">{line === '' ? ' ' : line}</table.Text>
-        ))}
+        {view.command === null ? null : (
+          <table.Code source={`$ ${view.command}`} language="bash" />
+        )}
+        {windowBody(table, view, shown.lines, shown.offset)}
       </table.Box>
       {isLong ? (
         <table.Box flexDirection="row" gap={1} paddingLeft={2}>
@@ -254,17 +290,17 @@ const outputWindow = (
   )
 }
 
-type CallView = {
+type CallRef = {
   key: string
   tool: string
   input: unknown
   output: unknown
-  outcome: 'ok' | 'failed' | 'interrupted'
+  outcome: Outcome
 }
 
 const OUTCOME_MARK = { ok: '✓', failed: '✗', interrupted: '⊘' } as const
 
-const outcomeOf = (call: { isErrored: boolean; isInterrupted: boolean }) =>
+const outcomeOf = (call: { isErrored: boolean; isInterrupted: boolean }): Outcome =>
   call.isInterrupted ? 'interrupted' : call.isErrored ? 'failed' : 'ok'
 
 /** A compact activity row under Claude's bubbles: `⚙ Bash · npm test`. */
@@ -273,6 +309,32 @@ const activityLine = ({ Text }: Table, text: string) => (
     {`  ${text}`}
   </Text>
 )
+
+/** Markdown runs and fenced code, code highlighted and numbered on its own background. */
+const segmentsBody = ({ Box, Code, Markdown }: Table, segments: Segment[], codeBackground: string) =>
+  segments.map((segment, index) => {
+    if (segment.kind === 'markdown') {
+      return <Markdown text={segment.text} />
+    }
+
+    const isFollowedByText = segments[index + 1]?.kind === 'markdown'
+
+    return (
+      <Box
+        flexDirection="column"
+        backgroundColor={codeBackground}
+        paddingX={1}
+        marginTop={index === 0 ? 0 : 1}
+        marginBottom={isFollowedByText ? 1 : 0}
+      >
+        <Code
+          source={segment.source}
+          language={segment.language === '' ? undefined : segment.language}
+          startLine={1}
+        />
+      </Box>
+    )
+  })
 
 const asRecord = (input: unknown): Record<string, unknown> =>
   typeof input === 'object' && input !== null
@@ -369,9 +431,15 @@ export const register: Register = (on, options) => {
           return next(e)
         }
 
+        const { head, tail, isFailure } = noticeParts(headline)
         const line = (
-          <table.Text dimColor wrap="truncate-end">
-            {headline}
+          <table.Text wrap="truncate-end">
+            {head}
+            {isFailure ? (
+              <table.Text color={WARN_COLOR}>{tail}</table.Text>
+            ) : (
+              <table.Text dimColor>{tail}</table.Text>
+            )}
           </table.Text>
         )
 
@@ -412,7 +480,6 @@ export const register: Register = (on, options) => {
       }
 
       const table = $.ui.resolve(e)
-      const { Box, Code, Markdown } = table
       const chatWidth = chatColumns(e.viewport?.columns, settings.maxWidth)
       const segments = splitSegments(e.props.text)
       const stamp = (await read($, stamps))[e.requestId]
@@ -425,29 +492,7 @@ export const register: Register = (on, options) => {
         chatWidth,
         ASSISTANT_SHARE,
       )
-      const body = segments.map((segment, index) => {
-        if (segment.kind === 'markdown') {
-          return <Markdown text={segment.text} />
-        }
-
-        const isFollowedByText = segments[index + 1]?.kind === 'markdown'
-
-        return (
-          <Box
-            flexDirection="column"
-            backgroundColor={settings.codeBackground}
-            paddingX={1}
-            marginTop={index === 0 ? 0 : 1}
-            marginBottom={isFollowedByText ? 1 : 0}
-          >
-            <Code
-              source={segment.source}
-              language={segment.language === '' ? undefined : segment.language}
-              startLine={1}
-            />
-          </Box>
-        )
-      })
+      const body = segmentsBody(table, segments, settings.codeBackground)
 
       return bubble(table, {
         speaker: settings.claude,
@@ -547,7 +592,7 @@ export const register: Register = (on, options) => {
           isOpen: (await read($, opened)).includes(e.requestId),
           content: outputWindow($, table, {
             windowKey: e.requestId,
-            text: callText(e.props.input, e.props.output, outcome),
+            view: callView(e.props.tool, e.props.input, e.props.output, outcome),
             offset: (await read($, scrolled))[e.requestId] ?? 0,
             width: chatWidth - WINDOW_INSET,
           }),
@@ -556,6 +601,23 @@ export const register: Register = (on, options) => {
 
       const table = $.ui.resolve(e)
       const chatWidth = chatColumns(e.viewport?.columns, settings.maxWidth)
+      const stat = FILE_TOOLS.has(e.props.tool) ? diffStat(e.props.input, e.props.output) : null
+
+      // A file change: its diff chip, folded; a click opens the diff.
+      if (stat !== null) {
+        return foldedRow($, table, {
+          rowId: e.requestId,
+          parts: [{ text: diffChip(stat) }],
+          color: settings.toolColor,
+          isOpen: (await read($, opened)).includes(e.requestId),
+          content: outputWindow($, table, {
+            windowKey: e.requestId,
+            view: callView(e.props.tool, e.props.input, e.props.output, 'ok'),
+            offset: (await read($, scrolled))[e.requestId] ?? 0,
+            width: chatWidth - WINDOW_INSET,
+          }),
+        })
+      }
 
       if (settings.toolRows === 'hidden') {
         return <table.Box />
@@ -575,14 +637,6 @@ export const register: Register = (on, options) => {
           chatWidth,
           body: <table.Text dimColor>{text}</table.Text>,
         })
-      }
-
-      if (FILE_TOOLS.has(e.props.tool)) {
-        const stat = diffStat(e.props.input, e.props.output)
-
-        if (stat !== null) {
-          return activityLine(table, diffChip(stat))
-        }
       }
 
       const room = (e.viewport?.columns ?? DEFAULT_COLUMNS) - e.props.tool.length - 8
@@ -630,7 +684,7 @@ export const register: Register = (on, options) => {
         const offsets = await read($, scrolled)
         const chatWidth = chatColumns(e.viewport?.columns, settings.maxWidth)
         const room = chatWidth - WINDOW_INSET - 12
-        const views: CallView[] = calls.map((call, index) => ({
+        const views: CallRef[] = calls.map((call, index) => ({
           key: `${e.requestId}:${call.tool_use_id ?? index}`,
           tool: call.tool,
           input: call.input,
@@ -655,7 +709,7 @@ export const register: Register = (on, options) => {
               {isOpen
                 ? outputWindow($, table, {
                     windowKey: view.key,
-                    text: callText(view.input, view.output, view.outcome),
+                    view: callView(view.tool, view.input, view.output, view.outcome),
                     offset: offsets[view.key] ?? 0,
                     width: chatWidth - WINDOW_INSET - 2,
                   })
@@ -696,7 +750,13 @@ export const register: Register = (on, options) => {
 
       const table = $.ui.resolve(e)
 
-      return notification(table, <table.Markdown text={text} />, settings.noticeColor)
+      const body = (
+        <table.Box flexDirection="column">
+          {segmentsBody(table, splitSegments(text), settings.codeBackground)}
+        </table.Box>
+      )
+
+      return notification(table, body, settings.noticeColor)
     },
   ).catch((_, e, next) => next(e))
 }
