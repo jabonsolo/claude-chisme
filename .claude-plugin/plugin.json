@@ -1,6 +1,6 @@
 {
   "name": "chat-bubbles",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "description": "Draws the terminal transcript as a messenger-style chat with speech bubbles",
   "types": "./types/index.d.ts",
   "userConfig": {
@@ -77,6 +77,18 @@
         "hidden",
         "compact"
       ]
+    },
+    "noticeColor": {
+      "type": "string",
+      "title": "Notification color",
+      "description": "Bar of background task notices and slash-command output: hex or a theme color name.",
+      "default": "#7a8494"
+    },
+    "toolColor": {
+      "type": "string",
+      "title": "Tool run color",
+      "description": "Bar of folded tool runs: hex or a theme color name.",
+      "default": "#4fa3a5"
     }
   }
 }

@@ -76,7 +76,7 @@ test('a task notification draws as a notification on the left', async ($, on) =>
     'Background command "npm test" completed',
   )
   const boxes = await ui.findAll({ type: 'Box' })
-  expect(boxes.some(box => box.props.backgroundColor === 'permission')).toBe(true)
+  expect(boxes.some(box => box.props.backgroundColor === '#7a8494')).toBe(true)
   expect(await ui.find({ type: 'Text', text: /engine/ })).toBeFalsy()
   await ui.unmount()
 })
@@ -343,7 +343,7 @@ test('a command output draws as a notification of the output only', async ($, on
     text: 'Roadmap pane closed.',
   })
   const boxes = await ui.findAll({ type: 'Box' })
-  expect(boxes.some(box => box.props.backgroundColor === 'permission')).toBe(true)
+  expect(boxes.some(box => box.props.backgroundColor === '#7a8494')).toBe(true)
   await ui.unmount()
 
   for (const props of [{ text: '  ' }, { isErrored: true }]) {
@@ -643,6 +643,9 @@ test('a run with a denied call folds into one line', async ($, on) => {
   const ui = await $.ui.mount({ ...GROUP, props: { ...GROUP.props, calls, isCallsOnly: false } })
 
   expect((await ui.find({ type: 'Button' }))?.text).toBe('› Read · Bash · 1 not run or failed')
+  expect((await ui.find({ type: 'Text', text: '1 not run or failed' }))?.props.color).toBe('#d7a65f')
+  const bars = await ui.findAll({ type: 'Box' })
+  expect(bars.some(box => box.props.backgroundColor === '#4fa3a5')).toBe(true)
 
   await ui.press({ key: 'fold:grp-1' })
   const lines = (await ui.findAll({ type: 'Button' })).map(button => button.text)

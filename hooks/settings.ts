@@ -7,6 +7,10 @@ export type Settings = {
   claude: Speaker
   agent: Speaker
   codeBackground: string
+  /** Bar of task notices and command output. */
+  noticeColor: string
+  /** Bar of folded tool runs. */
+  toolColor: string
   /** hidden: finished tool rows draw nothing; compact: one dim line each. */
   toolRows: 'hidden' | 'compact'
   /** Columns the chat may use; 0 uses the whole terminal. */
@@ -21,6 +25,8 @@ export const DEFAULTS: Settings = {
   claude: { color: 'claude', fill: '#2b2420', avatar: '✻' },
   agent: { color: 'permission', fill: '#2a2438', avatar: '◆' },
   codeBackground: '#3a3f4b',
+  noticeColor: '#7a8494',
+  toolColor: '#4fa3a5',
   toolRows: 'hidden',
   maxWidth: 0,
   userSide: 'right',
@@ -69,6 +75,8 @@ export const readSettings = (options: PluginOptions): Settings => ({
     fill: text(options, 'agentFill', DEFAULTS.agent.fill),
   },
   codeBackground: text(options, 'codeBackground', DEFAULTS.codeBackground),
+  noticeColor: text(options, 'noticeColor', DEFAULTS.noticeColor),
+  toolColor: text(options, 'toolColor', DEFAULTS.toolColor),
   toolRows: options.toolRows === 'compact' ? 'compact' : 'hidden',
   maxWidth: width(options),
   userSide: options.userSide === 'left' ? 'left' : 'right',

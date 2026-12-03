@@ -40,8 +40,11 @@ const scrolled = atom({ plugin: 'chat-bubbles', key: 'scrolled' } as const, {} a
 const WINDOW_LINES = 10
 // Columns the fold's indent, bar and window border take beside the output.
 const WINDOW_INSET = 12
-// The bar of a folded row whose calls failed or were denied.
-const FAILED_COLOR = 'error'
+// What failed or wasn't run, in a folded row: amber, not the error red.
+const WARN_COLOR = '#d7a65f'
+
+/** A run of text in a folded line, in its own colour or the line's dim. */
+type Part = { text: string; color?: string }
 
 type Table = Elements['terminal']
 
@@ -167,14 +170,20 @@ const toggleOpen = (list: string[], rowId: string): string[] =>
 type Dollar = Parameters<typeof update>[0]
 
 /** A line that opens and closes what's under it: `› text`, then `⌄ text`. */
-const foldButton = ($: Dollar, table: Table, rowId: string, text: string, isOpen: boolean) => (
+const foldButton = ($: Dollar, table: Table, rowId: string, parts: Part[], isOpen: boolean) => (
   <table.Button
     key={`fold:${rowId}`}
     plain
-    dimColor
     onPress={() => update($, opened, list => toggleOpen(list, rowId))}
   >
-    {`${isOpen ? '⌄' : '›'} ${text}`}
+    <table.Text dimColor>{isOpen ? '⌄ ' : '› '}</table.Text>
+    {parts.map(part =>
+      part.color === undefined ? (
+        <table.Text dimColor>{part.text}</table.Text>
+      ) : (
+        <table.Text color={part.color}>{part.text}</table.Text>
+      ),
+    )}
   </table.Button>
 )
 
@@ -185,12 +194,12 @@ const foldButton = ($: Dollar, table: Table, rowId: string, text: string, isOpen
 const foldedRow = (
   $: Dollar,
   table: Table,
-  args: { rowId: string; text: string; color: string; isOpen: boolean; content: RenderChildren },
+  args: { rowId: string; parts: Part[]; color: string; isOpen: boolean; content: RenderChildren },
 ) => {
-  const { rowId, text, color, isOpen, content } = args
+  const { rowId, parts, color, isOpen, content } = args
   const body = (
     <table.Box flexDirection="column">
-      {foldButton($, table, rowId, text, isOpen)}
+      {foldButton($, table, rowId, parts, isOpen)}
       {isOpen ? content : null}
     </table.Box>
   )
@@ -366,7 +375,7 @@ export const register: Register = (on, options) => {
           </table.Text>
         )
 
-        return notification(table, line, settings.agent.color)
+        return notification(table, line, settings.noticeColor)
       }
 
       const speaker = isOwnPrompt ? settings.user : settings.agent
@@ -530,8 +539,11 @@ export const register: Register = (on, options) => {
 
         return foldedRow($, table, {
           rowId: e.requestId,
-          text: `${e.props.tool}${summary === '' ? '' : ` · ${summary}`} · ${outcome}`,
-          color: FAILED_COLOR,
+          parts: [
+            { text: `${e.props.tool}${summary === '' ? '' : ` · ${summary}`} · ` },
+            { text: outcome, color: WARN_COLOR },
+          ],
+          color: settings.toolColor,
           isOpen: (await read($, opened)).includes(e.requestId),
           content: outputWindow($, table, {
             windowKey: e.requestId,
@@ -629,11 +641,17 @@ export const register: Register = (on, options) => {
         const content = views.map(view => {
           const summary = toolSummary(view.input, room - view.tool.length)
           const isOpen = openRows.includes(view.key)
-          const label = `${OUTCOME_MARK[view.outcome]} ${view.tool}${summary === '' ? '' : ` · ${summary}`}`
+          const parts: Part[] = [
+            {
+              text: OUTCOME_MARK[view.outcome],
+              color: view.outcome === 'ok' ? undefined : WARN_COLOR,
+            },
+            { text: ` ${view.tool}${summary === '' ? '' : ` · ${summary}`}` },
+          ]
 
           return (
             <table.Box flexDirection="column" paddingLeft={2}>
-              {foldButton($, table, view.key, label, isOpen)}
+              {foldButton($, table, view.key, parts, isOpen)}
               {isOpen
                 ? outputWindow($, table, {
                     windowKey: view.key,
@@ -648,8 +666,11 @@ export const register: Register = (on, options) => {
 
         return foldedRow($, table, {
           rowId: e.requestId,
-          text: failed > 0 ? `${tools} · ${failed} not run or failed` : tools,
-          color: failed > 0 ? FAILED_COLOR : settings.agent.color,
+          parts:
+            failed > 0
+              ? [{ text: `${tools} · ` }, { text: `${failed} not run or failed`, color: WARN_COLOR }]
+              : [{ text: tools }],
+          color: settings.toolColor,
           isOpen: openRows.includes(e.requestId),
           content,
         })
@@ -675,7 +696,7 @@ export const register: Register = (on, options) => {
 
       const table = $.ui.resolve(e)
 
-      return notification(table, <table.Markdown text={text} />, settings.agent.color)
+      return notification(table, <table.Markdown text={text} />, settings.noticeColor)
     },
   ).catch((_, e, next) => next(e))
 }
