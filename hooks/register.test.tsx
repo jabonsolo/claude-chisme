@@ -1,7 +1,6 @@
 import { expect, mock, test } from 'claude-code/testing'
 import type { TestBody } from 'claude-code/testing'
 
-import { shade } from './colors'
 import { diffChip, diffStat, shortPath } from './diffstat'
 import { foldText, formatClock, formatDuration } from './format'
 import { borderLabel, bubbleWidth, chatColumns } from './layout'
@@ -169,7 +168,7 @@ const SPINNER = {
   props: { word: 'Baking', message: null, suffix: '…', mode: 'responding' },
 } as const
 
-test('a finished tool call draws as one compact line', async ($, on) => {
+test('a finished tool call draws as one compact line', { options: { toolRows: 'compact' } }, async ($, on) => {
   engineDraws(on)
   const ui = await $.ui.mount(TOOL_USE)
 
@@ -177,6 +176,21 @@ test('a finished tool call draws as one compact line', async ($, on) => {
     '  ⚙ Bash · npm run lint',
   )
   await ui.unmount()
+})
+
+test('finished tool calls, runs and subagents draw nothing by default', async ($, on) => {
+  engineDraws(on)
+  const rows = [
+    TOOL_USE,
+    { ...TOOL_USE, props: { ...TOOL_USE.props, tool: 'Agent', input: { description: 'x' } } },
+    GROUP,
+  ]
+
+  for (const row of rows) {
+    const ui = await $.ui.mount(row)
+    expect(await ui.find({ type: 'Text' })).toBeFalsy()
+    await ui.unmount()
+  }
 })
 
 test('a running or failed tool call keeps the engine row', async ($, on) => {
@@ -222,7 +236,7 @@ const EDIT_OUTPUT = {
   ],
 }
 
-test('a finished edit draws as a diff chip', async ($, on) => {
+test('a finished edit draws as a diff chip', { options: { toolRows: 'compact' } }, async ($, on) => {
   engineDraws(on)
   const ui = await $.ui.mount({
     ...TOOL_USE,
@@ -260,12 +274,6 @@ test('diff stats count patch lines, a new file its lines', () => {
   expect(shortPath('y/z.ts')).toBe('y/z.ts')
 })
 
-test('the shadow is a darker shade of a hex fill, none for a theme name', () => {
-  expect(shade('#2b2420', 0.5)).toBe('#161210')
-  expect(shade('#fff', 0.5)).toBe('#808080')
-  expect(shade('claude', 0.5)).toBeNull()
-})
-
 const GROUP = {
   plugin: 'chat-bubbles',
   component: 'ToolGroup',
@@ -284,7 +292,7 @@ const GROUP = {
   },
 } as const
 
-test('a finished run of calls draws as one activity line', async ($, on) => {
+test('a finished run of calls draws as one activity line', { options: { toolRows: 'compact' } }, async ($, on) => {
   engineDraws(on)
   const ui = await $.ui.mount(GROUP)
 
@@ -310,15 +318,18 @@ const COMMAND_OUTPUT = {
   props: { command: 'roadmap', args: '', text: 'Roadmap pane closed.', isErrored: false },
 } as const
 
-test('a one-line command output draws as a system line', async ($, on) => {
+test('a command output draws as a filled card under the command', async ($, on) => {
   engineDraws(on)
   const ui = await $.ui.mount(COMMAND_OUTPUT)
-  expect((await ui.find({ type: 'Text', text: /Roadmap/ }))?.text).toBe(
-    '╶ Roadmap pane closed. ╴',
-  )
+  expect((await ui.find({ type: 'Text', text: /❯/ }))?.text).toBe('❯ /roadmap')
+  expect((await ui.find({ type: 'Markdown' }))?.props).toMatchObject({
+    text: 'Roadmap pane closed.',
+  })
+  const boxes = await ui.findAll({ type: 'Box' })
+  expect(boxes.some(box => box.props.backgroundColor === '#26303d')).toBe(true)
   await ui.unmount()
 
-  for (const props of [{ text: 'a\nb' }, { isErrored: true }]) {
+  for (const props of [{ text: '  ' }, { isErrored: true }]) {
     const kept = await $.ui.mount({
       ...COMMAND_OUTPUT,
       props: { ...COMMAND_OUTPUT.props, ...props },
@@ -462,7 +473,7 @@ test('a teammate message draws as a bubble with its name', async ($, on) => {
   await ui.unmount()
 })
 
-test('a finished subagent call draws as an agent bubble', async ($, on) => {
+test('a finished subagent call draws as an agent bubble', { options: { toolRows: 'compact' } }, async ($, on) => {
   engineDraws(on)
   const ui = await $.ui.mount({
     ...TOOL_USE,

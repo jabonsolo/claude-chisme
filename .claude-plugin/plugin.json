@@ -1,6 +1,6 @@
 {
   "name": "chat-bubbles",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "Draws the terminal transcript as a messenger-style chat with speech bubbles",
   "types": "./types/index.d.ts",
   "userConfig": {
@@ -67,6 +67,22 @@
       "title": "Code block background",
       "description": "Background behind code blocks in Claude's bubbles, as hex.",
       "default": "#3a3f4b"
+    },
+    "toolRows": {
+      "type": "string",
+      "title": "Tool calls",
+      "description": "hidden: finished tool calls and subagent runs draw nothing (ctrl+o shows them); compact: one dim line each.",
+      "default": "hidden",
+      "options": [
+        "hidden",
+        "compact"
+      ]
+    },
+    "systemFill": {
+      "type": "string",
+      "title": "Command output fill",
+      "description": "Background of slash-command output cards, as hex.",
+      "default": "#26303d"
     }
   }
 }

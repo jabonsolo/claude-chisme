@@ -1,7 +1,6 @@
 import { atom, read, update } from 'claude-code'
 import type { Elements, Register, RenderChildren } from 'claude-code'
 
-import { shade } from './colors'
 import { diffChip, diffStat } from './diffstat'
 import { foldText, formatClock, formatDuration } from './format'
 import {
@@ -25,8 +24,8 @@ const DEFAULT_COLUMNS = 80
 const LOAD_SETTLE_MS = 5000
 // File-changing calls draw as a diff chip; ctrl+o shows the diff itself.
 const FILE_TOOLS = new Set(['Edit', 'Write', 'MultiEdit', 'NotebookEdit'])
-// How dark the depth edge is next to the bubble's fill.
-const SHADOW_FACTOR = 0.55
+// Widest a command's output card gets, as a share of the chat.
+const CARD_SHARE = 0.8
 const AGENT_TOOLS = new Set(['Agent', 'Task'])
 const USAGE = 'Usage: /chat [on|off]. With no argument it toggles the chat view.'
 
@@ -74,12 +73,10 @@ const bubble = ({ Box, Text }: Table, args: BubbleArgs) => {
     </Box>
   )
   // A depth edge one row down and one cell out on the bubble's own side (left
-  // for left bubbles, right for right ones), in a darker shade of the fill, so
-  // it reads as a drop shadow. The wrapper is sized exactly, so the strips
-  // can't stretch. A theme-name fill has no known shade: no edge then.
+  // for left bubbles, right for right ones), in the bubble's fill, so it reads
+  // as a raised box. The wrapper is sized exactly, so the strips can't stretch.
   const isRight = side === 'right'
-  const edge = shade(speaker.fill, SHADOW_FACTOR)
-  const raised = edge === null ? card : (
+  const raised = (
     <Box
       flexDirection="column"
       width={width + 1}
@@ -95,7 +92,7 @@ const bubble = ({ Box, Text }: Table, args: BubbleArgs) => {
         bottom={0}
         left={isRight ? width : 0}
         width={1}
-        backgroundColor={edge}
+        backgroundColor={speaker.fill}
       />
       <Box
         position="absolute"
@@ -103,7 +100,7 @@ const bubble = ({ Box, Text }: Table, args: BubbleArgs) => {
         left={isRight ? 1 : 0}
         width={width}
         height={1}
-        backgroundColor={edge}
+        backgroundColor={speaker.fill}
       />
     </Box>
   )
@@ -135,18 +132,37 @@ const systemLine = ({ Box, Text }: Table, text: string, chatWidth: number) => (
   </Box>
 )
 
+/**
+ * A slash command's output: a filled card centred in the chat, headed by the
+ * command in your colour, the output under it as markdown.
+ */
+const commandCard = (
+  { Box, Markdown, Text }: Table,
+  args: { command: string; text: string; chatWidth: number; fill: string; color: string },
+) => {
+  const { command, text, chatWidth, fill, color } = args
+  const heading = `❯ /${command}`
+  const longest = Math.max(heading.length, ...text.split('\n').map(line => line.length))
+  const width = Math.min(Math.floor(chatWidth * CARD_SHARE), longest + 4)
+
+  return (
+    <Box flexDirection="row" justifyContent="center" width={chatWidth}>
+      <Box flexDirection="column" width={width} backgroundColor={fill} paddingX={2}>
+        <Text color={color} weight="bold">
+          {heading}
+        </Text>
+        <Markdown text={text} />
+      </Box>
+    </Box>
+  )
+}
+
 /** A compact activity row under Claude's bubbles: `⚙ Bash · npm test`. */
 const activityLine = ({ Text }: Table, text: string) => (
   <Text dimColor wrap="truncate-end">
     {`  ${text}`}
   </Text>
 )
-
-const oneLine = (text: string): string | null => {
-  const trimmed = text.trim()
-
-  return trimmed === '' || trimmed.includes('\n') ? null : trimmed
-}
 
 const asRecord = (input: unknown): Record<string, unknown> =>
   typeof input === 'object' && input !== null
@@ -362,6 +378,10 @@ export const register: Register = (on, options) => {
       const table = $.ui.resolve(e)
       const chatWidth = chatColumns(e.viewport?.columns, settings.maxWidth)
 
+      if (settings.toolRows === 'hidden') {
+        return <table.Box />
+      }
+
       if (AGENT_TOOLS.has(e.props.tool)) {
         const input = asRecord(e.props.input)
         const kind = typeof input.subagent_type === 'string' ? input.subagent_type : AGENT_LABEL
@@ -426,6 +446,10 @@ export const register: Register = (on, options) => {
 
       const table = $.ui.resolve(e)
 
+      if (settings.toolRows === 'hidden') {
+        return <table.Box />
+      }
+
       return activityLine(table, `⚙ ${groupSummary(calls.map(call => call.tool))}`)
     },
   ).catch((_, e, next) => next(e))
@@ -434,16 +458,19 @@ export const register: Register = (on, options) => {
     'ui.render',
     { component: 'CommandOutput', surface: 'terminal' },
     async ($, e, next) => {
-      const line = oneLine(e.props.text)
+      const text = e.props.text.trim()
 
-      if (e.props.isErrored || line === null || (await read($, isOff))) {
+      if (e.props.isErrored || text === '' || (await read($, isOff))) {
         return next(e)
       }
 
-      const table = $.ui.resolve(e)
-      const chatWidth = chatColumns(e.viewport?.columns, settings.maxWidth)
-
-      return systemLine(table, line, chatWidth)
+      return commandCard($.ui.resolve(e), {
+        command: e.props.command,
+        text,
+        chatWidth: chatColumns(e.viewport?.columns, settings.maxWidth),
+        fill: settings.systemFill,
+        color: settings.user.color,
+      })
     },
   ).catch((_, e, next) => next(e))
 }
