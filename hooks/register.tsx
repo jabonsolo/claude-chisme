@@ -2,7 +2,7 @@ import { atom, read, update } from 'claude-code'
 import type { Elements, Register, RenderChildren } from 'claude-code'
 
 import { diffChip, diffStat } from './diffstat'
-import { MAX_URL_LABEL, linkify, shownText } from './links'
+import { MAX_URL_LABEL, drawsLinks, linkify, shownText } from './links'
 import { foldText, formatClock, formatDuration } from './format'
 import {
   ASSISTANT_SHARE,
@@ -313,16 +313,32 @@ const activityLine = ({ Text }: Table, text: string) => (
   </Text>
 )
 
-/** Markdown runs and fenced code, code highlighted and numbered on its own background. */
+/**
+ * The longest a bare URL's text is drawn, or null to draw URLs whole: where
+ * the terminal drops links, the whole URL is drawn after a cut label anyway.
+ */
+const urlLabelMax = (
+  termProgram: string | undefined,
+  forceHyperlink: string | undefined,
+): number | null => (drawsLinks(termProgram, forceHyperlink) ? MAX_URL_LABEL : null)
+
+/**
+ * Markdown runs and fenced code, code highlighted and numbered on its own
+ * background; bare URLs cut to `maxLabel`, or left whole when it is null.
+ */
 const segmentsBody = (
   { Box, Code, Markdown }: Table,
   segments: Segment[],
   codeBackground: string,
   textWidth: number,
+  maxLabel: number | null,
 ) =>
   segments.map((segment, index) => {
     if (segment.kind === 'markdown') {
-      return <Markdown text={linkify(segment.text, Math.min(textWidth, MAX_URL_LABEL))} />
+      const text =
+        maxLabel === null ? segment.text : linkify(segment.text, Math.min(textWidth, maxLabel))
+
+      return <Markdown text={text} />
     }
 
     const isFollowedByText = segments[index + 1]?.kind === 'markdown'
@@ -494,13 +510,21 @@ export const register: Register = (on, options) => {
       const footer = stamp === undefined ? null : stampLabel(stamp)
       // The border must hold the label at its left and the time at its right.
       const borderText = footer === null ? ASSISTANT_LABEL : `${ASSISTANT_LABEL}   ${footer}`
+      const maxLabel = urlLabelMax(await $.env.get('TERM_PROGRAM'), await $.env.get('FORCE_HYPERLINK'))
+      const measured = measureText(segments)
       const width = bubbleWidth(
-        shownText(measureText(segments), MAX_URL_LABEL),
+        maxLabel === null ? measured : shownText(measured, maxLabel),
         borderText,
         chatWidth,
         ASSISTANT_SHARE,
       )
-      const body = segmentsBody(table, segments, settings.codeBackground, width - BUBBLE_INSET)
+      const body = segmentsBody(
+        table,
+        segments,
+        settings.codeBackground,
+        width - BUBBLE_INSET,
+        maxLabel,
+      )
 
       return bubble(table, {
         speaker: settings.claude,
@@ -765,6 +789,7 @@ export const register: Register = (on, options) => {
             splitSegments(text),
             settings.codeBackground,
             chatColumns(e.viewport?.columns, settings.maxWidth) - WINDOW_INSET,
+            urlLabelMax(await $.env.get('TERM_PROGRAM'), await $.env.get('FORCE_HYPERLINK')),
           )}
         </table.Box>
       )

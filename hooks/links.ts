@@ -11,6 +11,25 @@ const isInLink = (text: string, index: number): boolean => {
 }
 
 const ELLIPSIS = '…'
+// Terminals that drop OSC 8 links: Claude Code then draws a link's text and
+// its whole URL after it, so a cut label only adds to the line.
+const LINKLESS_TERMINALS = new Set(['herdr'])
+
+/**
+ * Whether links drawn here open from their text: `FORCE_HYPERLINK` decides
+ * when set (`0` is no), else every terminal but a known linkless one.
+ */
+export const drawsLinks = (
+  termProgram: string | undefined,
+  forceHyperlink: string | undefined,
+): boolean => {
+  if (forceHyperlink !== undefined && forceHyperlink !== '') {
+    return forceHyperlink !== '0'
+  }
+
+  return !LINKLESS_TERMINALS.has(termProgram ?? '')
+}
+
 /** Longest a URL's text is drawn; a longer one is cut in the middle. */
 export const MAX_URL_LABEL = 60
 

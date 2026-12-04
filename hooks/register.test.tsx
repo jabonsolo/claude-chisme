@@ -7,7 +7,7 @@ import { borderLabel, bubbleWidth, chatColumns } from './layout'
 import { DEFAULTS, readSettings } from './settings'
 import { measureText, splitSegments } from './segments'
 import { addStamp, isStamped, stampLabel } from './stamps'
-import { linkify, shortUrl, shownText } from './links'
+import { drawsLinks, linkify, shortUrl, shownText } from './links'
 import { groupSummary, toolSummary } from './summary'
 import { callView, noticeParts, windowOf } from './window'
 
@@ -33,12 +33,18 @@ const ASSISTANT = {
   props: { text: 'Found it: **the lint stage**.', isFirstOfReply: true },
 } as const
 
-const engineDraws = (on: Parameters<TestBody>[1]) =>
+// The engine's own rows, drawn in a terminal that shows links (`env`).
+const engineDraws = (
+  on: Parameters<TestBody>[1],
+  env: Readonly<Record<string, string>> = { TERM_PROGRAM: 'ghostty' },
+) => {
+  mock.env(on, env)
   on('ui.render', ($, e) => {
     const { Text } = $.ui.resolve(e)
 
     return <Text>engine</Text>
   })
+}
 
 test('your prompt draws as a labelled bubble', async ($, on) => {
   engineDraws(on)
@@ -783,5 +789,22 @@ test('a reply with a long URL links it under a cut label', async ($, on) => {
 
   expect(text).toMatch(/^See \[gitlab\.com\/…q+\]\(https:\/\/gitlab\.com\/eyeo\/x\/-\/merge_requests\/1\?q+\)$/)
   expect(text.indexOf('](')).toBeLessThan(100)
+  await ui.unmount()
+})
+
+test('links open from their text everywhere but a linkless terminal', () => {
+  expect(drawsLinks('ghostty', undefined)).toBe(true)
+  expect(drawsLinks(undefined, undefined)).toBe(true)
+  expect(drawsLinks('herdr', undefined)).toBe(false)
+  expect(drawsLinks('herdr', '1')).toBe(true)
+  expect(drawsLinks('ghostty', '0')).toBe(false)
+})
+
+test('in a terminal that drops links a URL is drawn whole', async ($, on) => {
+  engineDraws(on, { TERM_PROGRAM: 'herdr' })
+  const url = `https://docs.gitlab.com/ee/ci/yaml/index.html#${'a'.repeat(60)}`
+  const ui = await $.ui.mount({ ...ASSISTANT, viewport: { columns: 300, rows: 40 }, props: { text: `See ${url}`, isFirstOfReply: true } })
+
+  expect(String((await ui.find({ type: 'Markdown' }))?.props.text)).toBe(`See ${url}`)
   await ui.unmount()
 })
