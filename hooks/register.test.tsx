@@ -7,7 +7,7 @@ import { borderLabel, bubbleWidth, chatColumns } from './layout'
 import { DEFAULTS, readSettings } from './settings'
 import { measureText, splitSegments } from './segments'
 import { addStamp, isStamped, stampLabel } from './stamps'
-import { linkify, longestUrl } from './links'
+import { linkify, shortUrl } from './links'
 import { groupSummary, toolSummary } from './summary'
 import { callView, noticeParts, windowOf } from './window'
 
@@ -743,22 +743,28 @@ test('code in a command output is highlighted like a reply', async ($, on) => {
   await ui.unmount()
 })
 
-test('bare URLs become links to themselves, code and links stay', () => {
-  expect(linkify('See https://gitlab.com/a/b/-/merge_requests/1.')).toBe(
-    'See [https://gitlab.com/a/b/-/merge_requests/1](https://gitlab.com/a/b/-/merge_requests/1).',
+test('bare URLs become links to themselves, cut to fit; code and links stay', () => {
+  expect(linkify('See https://x.io/a/b.', 40)).toBe('See [https://x.io/a/b](https://x.io/a/b).')
+  expect(linkify('[MR](https://x.io/1) and <https://y.io>', 40)).toBe(
+    '[MR](https://x.io/1) and <https://y.io>',
   )
-  expect(linkify('[MR](https://x.io/1) and <https://y.io>')).toBe('[MR](https://x.io/1) and <https://y.io>')
-  expect(linkify('run `curl https://x.io/a`')).toBe('run `curl https://x.io/a`')
-  expect(linkify('(https://x.io/a_(b))')).toBe('([https://x.io/a_(b)](https://x.io/a_(b)))')
-  expect(longestUrl('a https://x.io/abc, b http://y.io')).toBe(16)
-  expect(longestUrl('none')).toBe(0)
+  expect(linkify('run `curl https://x.io/a`', 40)).toBe('run `curl https://x.io/a`')
+  expect(linkify('(https://x.io/a_(b))', 40)).toBe('([https://x.io/a_(b)](https://x.io/a_(b)))')
+
+  const mr = 'https://gitlab.com/eyeo/network-filtering/minc/-/merge_requests/760'
+  expect(linkify(mr, 30)).toBe(`[gitlab.com/…merge_requests/760](${mr})`)
+  expect(shortUrl(mr, 30)).toHaveLength(30)
+  expect(shortUrl('https://short.io/x', 30)).toBe('https://short.io/x')
+  expect(shortUrl('https://a-very-long-host-name.example.com/x', 20)).toBe('a-very-long-host-na…')
 })
 
-test('a reply with a long URL widens its bubble and links it', async ($, on) => {
+test('a reply with a long URL links it under a cut label', async ($, on) => {
   engineDraws(on)
-  const url = `https://gitlab.com/eyeo/x/-/merge_requests/1?${'q'.repeat(90)}`
+  const url = `https://gitlab.com/eyeo/x/-/merge_requests/1?${'q'.repeat(150)}`
   const ui = await $.ui.mount({ ...ASSISTANT, props: { text: `See ${url}`, isFirstOfReply: true } })
+  const text = String((await ui.find({ type: 'Markdown' }))?.props.text)
 
-  expect(String((await ui.find({ type: 'Markdown' }))?.props.text)).toBe(`See [${url}](${url})`)
+  expect(text).toMatch(/^See \[gitlab\.com\/…q+\]\(https:\/\/gitlab\.com\/eyeo\/x\/-\/merge_requests\/1\?q+\)$/)
+  expect(text.indexOf('](')).toBeLessThan(100)
   await ui.unmount()
 })

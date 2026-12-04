@@ -10,7 +10,38 @@ const isInLink = (text: string, index: number): boolean => {
   return before.endsWith('](') || before.endsWith('<') || before.endsWith('[')
 }
 
-const linkifyPlain = (text: string): string =>
+const ELLIPSIS = '…'
+
+/**
+ * A URL's text cut to `max` characters: the scheme dropped, then the middle
+ * cut, keeping the host and the end (an MR number, an anchor). Short ones
+ * are kept whole.
+ */
+export const shortUrl = (url: string, max: number): string => {
+  if (url.length <= max) {
+    return url
+  }
+
+  const bare = url.replace(/^https?:\/\//, '')
+
+  if (bare.length <= max) {
+    return bare
+  }
+
+  const slash = bare.indexOf('/')
+  const host = slash === -1 ? bare : bare.slice(0, slash + 1)
+  const tailRoom = max - host.length - 1
+
+  if (tailRoom < 8) {
+    return `${bare.slice(0, Math.max(1, max - 1))}${ELLIPSIS}`
+  }
+
+  return `${host}${ELLIPSIS}${bare.slice(bare.length - tailRoom)}`
+}
+
+const escapeLabel = (label: string): string => label.replace(/([[\]\\])/g, '\\$1')
+
+const linkifyPlain = (text: string, maxLabel: number): string =>
   text.replace(BARE_URL, (match, offset: number) => {
     if (isInLink(text, offset)) {
       return match
@@ -19,27 +50,24 @@ const linkifyPlain = (text: string): string =>
     const url = match.replace(TRAILING, '')
     const rest = match.slice(url.length)
 
-    return `[${url}](${url})${rest}`
+    return `[${escapeLabel(shortUrl(url, maxLabel))}](${url})${rest}`
   })
 
 /**
- * Markdown with each bare URL written as a link to itself, so it draws as one
- * hyperlink: a URL the bubble wraps stays one link to click, where a terminal
- * reading the plain text would find two. Code spans and links stay as written.
+ * Markdown with each bare URL written as a link to itself, its text cut to
+ * `maxLabel` so it fits on one line of the bubble: the link still opens the
+ * whole URL, and nothing wraps it into pieces a terminal would read as two
+ * links. Code spans and written links stay as they are.
  */
-export const linkify = (markdown: string): string => {
+export const linkify = (markdown: string, maxLabel: number): string => {
   let result = ''
   let last = 0
 
   for (const span of markdown.matchAll(CODE_SPAN)) {
     const at = span.index ?? 0
-    result += linkifyPlain(markdown.slice(last, at)) + span[0]
+    result += linkifyPlain(markdown.slice(last, at), maxLabel) + span[0]
     last = at + span[0].length
   }
 
-  return result + linkifyPlain(markdown.slice(last))
+  return result + linkifyPlain(markdown.slice(last), maxLabel)
 }
-
-/** Length of the longest URL in the text, 0 when it has none. */
-export const longestUrl = (text: string): number =>
-  Math.max(0, ...Array.from(text.matchAll(BARE_URL), match => match[0].replace(TRAILING, '').length))

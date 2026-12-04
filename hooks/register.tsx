@@ -2,7 +2,7 @@ import { atom, read, update } from 'claude-code'
 import type { Elements, Register, RenderChildren } from 'claude-code'
 
 import { diffChip, diffStat } from './diffstat'
-import { linkify, longestUrl } from './links'
+import { linkify } from './links'
 import { foldText, formatClock, formatDuration } from './format'
 import {
   ASSISTANT_SHARE,
@@ -29,6 +29,8 @@ const DEFAULT_COLUMNS = 80
 const LOAD_SETTLE_MS = 5000
 // File-changing calls draw as a diff chip; ctrl+o shows the diff itself.
 const FILE_TOOLS = new Set(['Edit', 'Write', 'MultiEdit', 'NotebookEdit'])
+// Columns a bubble's border and padding take from its text.
+const BUBBLE_INSET = 4
 const AGENT_TOOLS = new Set(['Agent', 'Task'])
 const USAGE = 'Usage: /chat [on|off]. With no argument it toggles the chat view.'
 
@@ -312,10 +314,15 @@ const activityLine = ({ Text }: Table, text: string) => (
 )
 
 /** Markdown runs and fenced code, code highlighted and numbered on its own background. */
-const segmentsBody = ({ Box, Code, Markdown }: Table, segments: Segment[], codeBackground: string) =>
+const segmentsBody = (
+  { Box, Code, Markdown }: Table,
+  segments: Segment[],
+  codeBackground: string,
+  textWidth: number,
+) =>
   segments.map((segment, index) => {
     if (segment.kind === 'markdown') {
-      return <Markdown text={linkify(segment.text)} />
+      return <Markdown text={linkify(segment.text, textWidth)} />
     }
 
     const isFollowedByText = segments[index + 1]?.kind === 'markdown'
@@ -487,15 +494,8 @@ export const register: Register = (on, options) => {
       const footer = stamp === undefined ? null : stampLabel(stamp)
       // The border must hold the label at its left and the time at its right.
       const borderText = footer === null ? ASSISTANT_LABEL : `${ASSISTANT_LABEL}   ${footer}`
-      // A URL wider than the usual bubble gets the chat's whole width (less the
-      // shadow's column), so it wraps as little as it can.
-      const room = chatWidth - AVATAR_COLUMNS
-      const share =
-        longestUrl(e.props.text) + 4 > Math.floor(room * ASSISTANT_SHARE)
-          ? (room - 1) / room
-          : ASSISTANT_SHARE
-      const width = bubbleWidth(measureText(segments), borderText, chatWidth, share)
-      const body = segmentsBody(table, segments, settings.codeBackground)
+      const width = bubbleWidth(measureText(segments), borderText, chatWidth, ASSISTANT_SHARE)
+      const body = segmentsBody(table, segments, settings.codeBackground, width - BUBBLE_INSET)
 
       return bubble(table, {
         speaker: settings.claude,
@@ -755,7 +755,12 @@ export const register: Register = (on, options) => {
 
       const body = (
         <table.Box flexDirection="column">
-          {segmentsBody(table, splitSegments(text), settings.codeBackground)}
+          {segmentsBody(
+            table,
+            splitSegments(text),
+            settings.codeBackground,
+            chatColumns(e.viewport?.columns, settings.maxWidth) - WINDOW_INSET,
+          )}
         </table.Box>
       )
 
