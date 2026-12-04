@@ -445,6 +445,13 @@ export const register: Register = (on, options) => {
         return next(e)
       }
 
+      // A subagent's hand-back is Claude's own bookkeeping, not the conversation.
+      if (kind === 'peer') {
+        const { Box } = $.ui.resolve(e)
+
+        return <Box />
+      }
+
       const table = $.ui.resolve(e)
       const chatWidth = chatColumns(e.viewport?.columns, settings.maxWidth)
 

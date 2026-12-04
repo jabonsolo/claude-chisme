@@ -808,3 +808,19 @@ test('in a terminal that drops links a URL is drawn whole', async ($, on) => {
   expect(String((await ui.find({ type: 'Markdown' }))?.props.text)).toBe(`See ${url}`)
   await ui.unmount()
 })
+
+test('a subagent hand-back draws nothing', async ($, on) => {
+  engineDraws(on)
+  const ui = await $.ui.mount({
+    ...USER,
+    props: {
+      ...USER.props,
+      text: 'Verdict: approve.',
+      origin: { kind: 'peer' },
+      from: { name: 'a6ec91c05a3f131a8' },
+    },
+  })
+
+  expect(await ui.findAll({ type: 'Text' })).toHaveLength(0)
+  await ui.unmount()
+})
