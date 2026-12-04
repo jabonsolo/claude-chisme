@@ -7,7 +7,7 @@ import { borderLabel, bubbleWidth, chatColumns } from './layout'
 import { DEFAULTS, readSettings } from './settings'
 import { measureText, splitSegments } from './segments'
 import { addStamp, isStamped, stampLabel } from './stamps'
-import { linkify, shortUrl } from './links'
+import { linkify, shortUrl, shownText } from './links'
 import { groupSummary, toolSummary } from './summary'
 import { callView, noticeParts, windowOf } from './window'
 
@@ -756,6 +756,23 @@ test('bare URLs become links to themselves, cut to fit; code and links stay', ()
   expect(shortUrl(mr, 30)).toHaveLength(30)
   expect(shortUrl('https://short.io/x', 30)).toBe('https://short.io/x')
   expect(shortUrl('https://a-very-long-host-name.example.com/x', 20)).toBe('a-very-long-host-na…')
+})
+
+test('the bubble is sized by the cut URL text', () => {
+  const url = `https://gitlab.com/${'x'.repeat(100)}/760`
+
+  expect(shownText(`See ${url}.`, 30)).toBe(`See gitlab.com/…${'x'.repeat(14)}/760.`)
+})
+
+test('a URL over 60 characters is cut even where it fits', async ($, on) => {
+  engineDraws(on)
+  const url = `https://docs.gitlab.com/ee/ci/yaml/index.html#${'a'.repeat(60)}`
+  const ui = await $.ui.mount({ ...ASSISTANT, viewport: { columns: 300, rows: 40 }, props: { text: url, isFirstOfReply: true } })
+  const label = /^\[(.*)\]\(/.exec(String((await ui.find({ type: 'Markdown' }))?.props.text))?.[1] ?? ''
+
+  expect(label).toHaveLength(60)
+  expect(label.startsWith('docs.gitlab.com/…')).toBe(true)
+  await ui.unmount()
 })
 
 test('a reply with a long URL links it under a cut label', async ($, on) => {

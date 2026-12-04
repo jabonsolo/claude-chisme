@@ -11,6 +11,8 @@ const isInLink = (text: string, index: number): boolean => {
 }
 
 const ELLIPSIS = '…'
+/** Longest a URL's text is drawn; a longer one is cut in the middle. */
+export const MAX_URL_LABEL = 60
 
 /**
  * A URL's text cut to `max` characters: the scheme dropped, then the middle
@@ -71,3 +73,11 @@ export const linkify = (markdown: string, maxLabel: number): string => {
 
   return result + linkifyPlain(markdown.slice(last), maxLabel)
 }
+
+/** The text as drawn, each bare URL by its cut text: for sizing the bubble. */
+export const shownText = (text: string, maxLabel: number): string =>
+  text.replace(BARE_URL, match => {
+    const url = match.replace(TRAILING, '')
+
+    return shortUrl(url, maxLabel) + match.slice(url.length)
+  })

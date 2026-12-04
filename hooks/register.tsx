@@ -2,7 +2,7 @@ import { atom, read, update } from 'claude-code'
 import type { Elements, Register, RenderChildren } from 'claude-code'
 
 import { diffChip, diffStat } from './diffstat'
-import { linkify } from './links'
+import { MAX_URL_LABEL, linkify, shownText } from './links'
 import { foldText, formatClock, formatDuration } from './format'
 import {
   ASSISTANT_SHARE,
@@ -322,7 +322,7 @@ const segmentsBody = (
 ) =>
   segments.map((segment, index) => {
     if (segment.kind === 'markdown') {
-      return <Markdown text={linkify(segment.text, textWidth)} />
+      return <Markdown text={linkify(segment.text, Math.min(textWidth, MAX_URL_LABEL))} />
     }
 
     const isFollowedByText = segments[index + 1]?.kind === 'markdown'
@@ -494,7 +494,12 @@ export const register: Register = (on, options) => {
       const footer = stamp === undefined ? null : stampLabel(stamp)
       // The border must hold the label at its left and the time at its right.
       const borderText = footer === null ? ASSISTANT_LABEL : `${ASSISTANT_LABEL}   ${footer}`
-      const width = bubbleWidth(measureText(segments), borderText, chatWidth, ASSISTANT_SHARE)
+      const width = bubbleWidth(
+        shownText(measureText(segments), MAX_URL_LABEL),
+        borderText,
+        chatWidth,
+        ASSISTANT_SHARE,
+      )
       const body = segmentsBody(table, segments, settings.codeBackground, width - BUBBLE_INSET)
 
       return bubble(table, {
