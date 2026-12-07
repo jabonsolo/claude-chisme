@@ -16,7 +16,7 @@ A Claude Code mod that draws the terminal transcript as a messenger-style chat.
 - File changes: a finished Edit, Write or NotebookEdit folds into its diff chip behind a teal bar (`› ✎ …/hooks/register.tsx +12 −4`, `+40 new` for a new file); a click opens the diff, added lines green and removed ones red.
 - Notifications: a background task's notice and a slash command's output draw on the left, in line with the bubbles, behind a slate grey bar (`▌ Background command completed`). A notice is one line: what ran, then how it ended, dim, or amber for a non-zero exit or a failed task. A command's output keeps its markdown, and its code blocks are highlighted and numbered like Claude's. A failed command keeps the normal row.
 - Long messages fold after 15 lines, with `… +N lines (ctrl+o to see all)`.
-- The spinner reads "Claude is typing…" or "Claude is working…".
+- The spinner reads "Claude is typing…" or "Claude is working…" (each theme has its own words).
 - Turn times: a turn's end time and length sit in the bottom-right corner of its last Claude bubble (`╰── 1:50 PM · 11s ─╯`), and the end-of-turn line goes. The times are kept with the conversation, so a resume brings them back. A turn with no time recorded (from before the mod loaded, or one ended by a reload of the mod) keeps a dim line under the bubble with its length, such as `16s`.
 
 ctrl+o (the full transcript) always shows Claude Code's own rows, unchanged. The mod changes only what is drawn: what the model reads and what the transcript stores stay the same, and it uses no tokens.
@@ -25,7 +25,26 @@ ctrl+o (the full transcript) always shows Claude Code's own rows, unchanged. The
 
 - `/chat`: toggle the chat view.
 - `/chat on`, `/chat off`: set it.
+- `/chat theme`: list the themes, the current one marked.
+- `/chat theme <name>`: switch to a theme; `next` cycles, `random` picks another.
 - Anything else prints the usage.
+
+## Themes
+
+A theme sets the bubbles' colours, fills, avatars and names, the border style, whether bubbles sit raised, the code, notice, tool, warning and diff colours, and the spinner's words. Layout settings (side, width, folding, tool rows) stay as `/config` has them. The chosen theme is kept across sessions; rows redraw in it at once.
+
+| Theme | Look |
+| --- | --- |
+| `classic` | The `/config` colours (the default) |
+| `neon` | Synthwave pink and cyan, bold borders |
+| `phosphor` | Green CRT, flat frames, `you@tty`, amber errors |
+| `sakura` | Cherry blossom pinks and lilac |
+| `frost` | Arctic blues and aurora violet |
+| `ember` | Campfire oranges |
+| `noir` | Black and white, double frames, one red |
+| `irc` | No fills, `+--+` frames, `<nick>`s with modes |
+
+Themes live in `hooks/themes.ts`: add one to `PALETTES` and it shows in the list.
 
 Outside fullscreen mode, rows already printed may keep their old look; new rows follow the setting.
 
@@ -66,11 +85,12 @@ claude plugin test ~/.claude/mods/chat-bubbles
 
 - `hooks/register.tsx`: the hooks (bubbles, footer, spinner, tool rows, system lines, `/chat`).
 - `hooks/settings.ts`: `/config` options and their defaults.
+- `hooks/themes.ts`: the themes and how a theme name becomes the look rows draw with.
 - `hooks/segments.ts`: splits a reply into text and fenced code.
 - `hooks/layout.ts`, `hooks/format.ts`, `hooks/summary.ts`: widths, times, folding and tool-row summaries.
 - `hooks/diffstat.ts`: diff chips for compact tool rows.
 - `hooks/links.ts`: turns bare URLs into links and cuts long ones to fit.
 - `hooks/window.ts`: the text and paging of a call's output window.
 - `hooks/stamps.ts`: turn times kept per reply and matched to the end-of-turn line.
-- `types/index.d.ts`: the `$.state` contract (the `/chat` on/off flag, the turn times, the opened folds and where each output window is paged to).
+- `types/index.d.ts`: the `$.state` contract (the `/chat` on/off flag, the theme, the turn times, the opened folds and where each output window is paged to).
 - `.claude-plugin/types/` is written by Claude Code on each load and is not tracked.

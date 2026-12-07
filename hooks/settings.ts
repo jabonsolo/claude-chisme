@@ -1,6 +1,7 @@
 import type { PluginOptions } from 'claude-code'
 
-export type Speaker = { color: string; fill: string; avatar: string }
+/** A speaker's border colour, bubble fill (none: the terminal's own) and avatar. */
+export type Speaker = { color: string; fill: string | undefined; avatar: string }
 
 export type Settings = {
   user: Speaker
@@ -20,7 +21,7 @@ export type Settings = {
   foldLines: number
 }
 
-export const DEFAULTS: Settings = {
+export const DEFAULTS = {
   user: { color: 'suggestion', fill: '#1f2d3d', avatar: '◉' },
   claude: { color: 'claude', fill: '#2b2420', avatar: '✻' },
   agent: { color: 'permission', fill: '#2a2438', avatar: '◆' },
@@ -31,7 +32,7 @@ export const DEFAULTS: Settings = {
   maxWidth: 0,
   userSide: 'right',
   foldLines: 15,
-}
+} satisfies Settings
 
 const MIN_WIDTH = 40
 

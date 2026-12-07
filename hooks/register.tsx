@@ -15,15 +15,22 @@ import {
 import { measureText, splitSegments } from './segments'
 import type { Segment } from './segments'
 import { readSettings } from './settings'
-import type { Speaker } from './settings'
+import type { Settings, Speaker } from './settings'
 import { addStamp, isStamped, stampLabel } from './stamps'
 import { groupSummary, toolSummary } from './summary'
+import {
+  DEFAULT_THEME,
+  THEME_NAMES,
+  isTheme,
+  nextTheme,
+  randomTheme,
+  resolveLook,
+  themeBlurb,
+} from './themes'
+import type { Look } from './themes'
 import { callView, noticeParts, windowOf } from './window'
 import type { CallView, Outcome } from './window'
 
-const USER_LABEL = 'You'
-const ASSISTANT_LABEL = 'Claude'
-const AGENT_LABEL = 'Agent'
 const DEFAULT_COLUMNS = 80
 // Rows drawn this soon after a (re)load are old turns: their end time is unknown.
 const LOAD_SETTLE_MS = 5000
@@ -32,7 +39,12 @@ const FILE_TOOLS = new Set(['Edit', 'Write', 'MultiEdit', 'NotebookEdit'])
 // Columns a bubble's border and padding take from its text.
 const BUBBLE_INSET = 4
 const AGENT_TOOLS = new Set(['Agent', 'Task'])
-const USAGE = 'Usage: /chat [on|off]. With no argument it toggles the chat view.'
+const USAGE = [
+  'Usage: /chat [on|off]. With no argument it toggles the chat view.',
+  '       /chat theme [<name>|next|random]. With no name it lists the themes.',
+].join('\n')
+// The store key the chosen theme is kept under, across sessions.
+const THEME_KEY = 'theme'
 
 const isOff = atom({ plugin: 'chat-bubbles', key: 'isOff' } as const, false)
 const stamps = atom({ plugin: 'chat-bubbles', key: 'stamps' } as const, {})
@@ -45,11 +57,8 @@ const scrolled = atom({ plugin: 'chat-bubbles', key: 'scrolled' } as const, {} a
 const WINDOW_LINES = 10
 // Columns the fold's indent, bar and window border take beside the output.
 const WINDOW_INSET = 12
-// What failed or wasn't run, in a folded row: amber, not the error red.
-const WARN_COLOR = '#d7a65f'
-// Added and removed lines in a diff window.
-const DIFF_ADDED = '#8fbf7f'
-const DIFF_REMOVED = '#d98c8c'
+// The theme rows are drawn in; a write redraws every row that read it.
+const theme = atom({ plugin: 'chat-bubbles', key: 'theme' } as const, DEFAULT_THEME)
 
 /** A run of text in a folded line, in its own colour or the line's dim. */
 type Part = { text: string; color?: string }
@@ -57,6 +66,7 @@ type Part = { text: string; color?: string }
 type Table = Elements['terminal']
 
 type BubbleArgs = {
+  look: Look
   speaker: Speaker
   label: string | null
   /** Drawn in the bottom border's right end: the turn's time. */
@@ -74,14 +84,14 @@ type BubbleArgs = {
  * after the bordered Box, on its top row just past the corner.
  */
 const bubble = ({ Box, Text }: Table, args: BubbleArgs) => {
-  const { speaker, label, footer = null, width, side, chatWidth, body } = args
+  const { look, speaker, label, footer = null, width, side, chatWidth, body } = args
   const gutter = <Box width={AVATAR_COLUMNS} flexShrink={0} />
   const card = (
     <Box flexDirection="column" width={width} flexShrink={0}>
       <Box
         flexDirection="column"
         width={width}
-        borderStyle="round"
+        borderStyle={look.border}
         borderColor={speaker.color}
         backgroundColor={speaker.fill}
         paddingX={1}
@@ -110,7 +120,9 @@ const bubble = ({ Box, Text }: Table, args: BubbleArgs) => {
   // A depth edge one row down and one cell out on the bubble's own side (left
   // for left bubbles, right for right ones), in the bubble's fill, so it reads
   // as a raised box. The wrapper is sized exactly, so the strips can't stretch.
+  // A flat theme, or a bubble with no fill, keeps the room but draws no edge.
   const isRight = side === 'right'
+  const hasEdge = look.isRaised && speaker.fill !== undefined
   const raised = (
     <Box
       flexDirection="column"
@@ -121,22 +133,26 @@ const bubble = ({ Box, Text }: Table, args: BubbleArgs) => {
       flexShrink={0}
     >
       {card}
-      <Box
-        position="absolute"
-        top={1}
-        bottom={0}
-        left={isRight ? width : 0}
-        width={1}
-        backgroundColor={speaker.fill}
-      />
-      <Box
-        position="absolute"
-        bottom={0}
-        left={isRight ? 1 : 0}
-        width={width}
-        height={1}
-        backgroundColor={speaker.fill}
-      />
+      {hasEdge ? (
+        <Box
+          position="absolute"
+          top={1}
+          bottom={0}
+          left={isRight ? width : 0}
+          width={1}
+          backgroundColor={speaker.fill}
+        />
+      ) : null}
+      {hasEdge ? (
+        <Box
+          position="absolute"
+          bottom={0}
+          left={isRight ? 1 : 0}
+          width={width}
+          height={1}
+          backgroundColor={speaker.fill}
+        />
+      ) : null}
     </Box>
   )
 
@@ -216,7 +232,7 @@ const foldedRow = (
 }
 
 /** One page of a call's body: plain lines, highlighted source, or a coloured diff. */
-const windowBody = (table: Table, view: CallView, lines: string[], offset: number) => {
+const windowBody = (table: Table, look: Look, view: CallView, lines: string[], offset: number) => {
   if (view.kind === 'source') {
     return (
       <table.Code
@@ -235,7 +251,7 @@ const windowBody = (table: Table, view: CallView, lines: string[], offset: numbe
     }
 
     if (view.kind === 'diff' && (line.startsWith('+') || line.startsWith('-'))) {
-      const color = line.startsWith('+') ? DIFF_ADDED : DIFF_REMOVED
+      const color = line.startsWith('+') ? look.diffAdded : look.diffRemoved
 
       return <table.Text color={color} wrap="truncate-end">{text}</table.Text>
     }
@@ -252,9 +268,9 @@ const windowBody = (table: Table, view: CallView, lines: string[], offset: numbe
 const outputWindow = (
   $: Dollar,
   table: Table,
-  args: { windowKey: string; view: CallView; offset: number; width: number },
+  args: { look: Look; windowKey: string; view: CallView; offset: number; width: number },
 ) => {
-  const { windowKey, view, width } = args
+  const { look, windowKey, view, width } = args
   const shown = windowOf(view.lines, args.offset, WINDOW_LINES)
   const isLong = shown.total > WINDOW_LINES
   const move = (by: number) =>
@@ -276,7 +292,7 @@ const outputWindow = (
         {view.command === null ? null : (
           <table.Code source={`$ ${view.command}`} language="bash" />
         )}
-        {windowBody(table, view, shown.lines, shown.offset)}
+        {windowBody(table, look, view, shown.lines, shown.offset)}
       </table.Box>
       {isLong ? (
         <table.Box flexDirection="row" gap={1} paddingLeft={2}>
@@ -365,19 +381,55 @@ const asRecord = (input: unknown): Record<string, unknown> =>
     ? (input as Record<string, unknown>)
     : {}
 
-const parseToggle = (args: string): boolean | 'usage' | null => {
-  const word = args.trim().toLowerCase()
+/** What `/chat <args>` asks for. */
+export type ChatCommand =
+  | { kind: 'toggle'; isOff: boolean | null }
+  | { kind: 'themes' }
+  | { kind: 'theme'; name: string }
+  | { kind: 'usage' }
 
-  if (word === '') {
-    return null
+export const parseChat = (args: string): ChatCommand => {
+  const [word = '', name, ...rest] = args.trim().toLowerCase().split(/\s+/)
+
+  if (word === '' || word === 'on' || word === 'off') {
+    return { kind: 'toggle', isOff: word === '' ? null : word === 'off' }
   }
 
-  if (word === 'on' || word === 'off') {
-    return word === 'off'
+  if ((word === 'theme' || word === 'themes') && rest.length === 0) {
+    return name === undefined ? { kind: 'themes' } : { kind: 'theme', name }
   }
 
-  return 'usage'
+  return { kind: 'usage' }
 }
+
+/** The theme list /chat theme prints, the current one marked. */
+export const themeList = (current: string): string =>
+  [
+    'Themes (/chat theme <name>, next or random):',
+    '',
+    ...THEME_NAMES.map(name =>
+      name === current
+        ? `- **${name}** (current): ${themeBlurb(name)}`
+        : `- ${name}: ${themeBlurb(name)}`,
+    ),
+  ].join('\n')
+
+/** The theme a `/chat theme <word>` lands on, or null for an unknown word. */
+export const pickTheme = (word: string, current: string, roll: number): string | null => {
+  if (word === 'next') {
+    return nextTheme(current)
+  }
+
+  if (word === 'random') {
+    return randomTheme(current, roll)
+  }
+
+  return isTheme(word) ? word : null
+}
+
+/** The look to draw with now: /config's layout in the chosen theme. */
+const lookOf = async ($: Dollar, settings: Settings): Promise<Look> =>
+  resolveLook(await read($, theme), settings)
 
 export const register: Register = (on, options) => {
   const settings = readSettings(options)
@@ -389,8 +441,16 @@ export const register: Register = (on, options) => {
     loadedAt = await $.clock.now()
     await $.command.register({
       name: 'chat',
-      description: 'Turn the chat bubble view on or off: /chat [on|off]',
+      description: 'Chat bubble view on or off, or its theme: /chat [on|off|theme <name>]',
+      argumentHint: '[on|off|theme <name>|theme next|theme random]',
     })
+
+    // The theme chosen in an earlier session; one set here already wins.
+    const stored = await $.store.get(THEME_KEY)
+
+    if (isTheme(stored) && (await read($, theme)) === DEFAULT_THEME) {
+      await update($, theme, () => stored)
+    }
 
     return next(e)
   })
@@ -415,14 +475,32 @@ export const register: Register = (on, options) => {
   })
 
   on('command.run', { command: 'chat' }, async ($, e) => {
-    const wanted = parseToggle(e.args)
+    const wanted = parseChat(e.args)
 
-    if (wanted === 'usage') {
+    if (wanted.kind === 'usage') {
       return { text: USAGE }
     }
 
+    if (wanted.kind === 'themes') {
+      return { text: themeList(await read($, theme)) }
+    }
+
+    if (wanted.kind === 'theme') {
+      const current = await read($, theme)
+      const chosen = pickTheme(wanted.name, current, Math.random())
+
+      if (chosen === null) {
+        return { text: `No theme "${wanted.name}".\n\n${themeList(current)}` }
+      }
+
+      await update($, theme, () => chosen)
+      await $.store.set(THEME_KEY, chosen)
+
+      return { text: `Theme: ${chosen}. ${themeBlurb(chosen)}.` }
+    }
+
     const wasOff = await read($, isOff)
-    const willBeOff = wanted ?? !wasOff
+    const willBeOff = wanted.isOff ?? !wasOff
     await update($, isOff, () => willBeOff)
 
     return { text: willBeOff ? 'Chat view off.' : 'Chat view on.' }
@@ -453,7 +531,8 @@ export const register: Register = (on, options) => {
       }
 
       const table = $.ui.resolve(e)
-      const chatWidth = chatColumns(e.viewport?.columns, settings.maxWidth)
+      const look = await lookOf($, settings)
+      const chatWidth = chatColumns(e.viewport?.columns, look.maxWidth)
 
       if (isNotice) {
         const headline = e.props.text.trim().split('\n')[0] ?? ''
@@ -467,23 +546,23 @@ export const register: Register = (on, options) => {
           <table.Text wrap="truncate-end">
             {head}
             {isFailure ? (
-              <table.Text color={WARN_COLOR}>{tail}</table.Text>
+              <table.Text color={look.warnColor}>{tail}</table.Text>
             ) : (
               <table.Text dimColor>{tail}</table.Text>
             )}
           </table.Text>
         )
 
-        return notification(table, line, settings.noticeColor)
+        return notification(table, line, look.noticeColor)
       }
 
-      const speaker = isOwnPrompt ? settings.user : settings.agent
-      const label = isOwnPrompt ? USER_LABEL : (from?.name ?? AGENT_LABEL)
-      const side = isOwnPrompt ? settings.userSide : 'left'
-      const folded = foldText(e.props.text, settings.foldLines)
+      const speaker = isOwnPrompt ? look.user : look.agent
+      const label = isOwnPrompt ? look.labels.user : (from?.name ?? look.labels.agent)
+      const side = isOwnPrompt ? look.userSide : 'left'
+      const folded = foldText(e.props.text, look.foldLines)
       const width = bubbleWidth(folded.text, label, chatWidth, USER_SHARE)
       const body = [
-        <table.Text maxLines={settings.foldLines > 0 ? settings.foldLines : undefined}>
+        <table.Text maxLines={look.foldLines > 0 ? look.foldLines : undefined}>
           {folded.text}
         </table.Text>,
         folded.hiddenLines > 0 ? (
@@ -493,7 +572,7 @@ export const register: Register = (on, options) => {
         ) : null,
       ]
 
-      return bubble(table, { speaker, label, width, side, chatWidth, body })
+      return bubble(table, { look, speaker, label, width, side, chatWidth, body })
     },
   ).catch((_, e, next) => next(e))
 
@@ -511,12 +590,14 @@ export const register: Register = (on, options) => {
       }
 
       const table = $.ui.resolve(e)
-      const chatWidth = chatColumns(e.viewport?.columns, settings.maxWidth)
+
+      const look = await lookOf($, settings)
+      const chatWidth = chatColumns(e.viewport?.columns, look.maxWidth)
       const segments = splitSegments(e.props.text)
       const stamp = (await read($, stamps))[e.requestId]
       const footer = stamp === undefined ? null : stampLabel(stamp)
       // The border must hold the label at its left and the time at its right.
-      const borderText = footer === null ? ASSISTANT_LABEL : `${ASSISTANT_LABEL}   ${footer}`
+      const borderText = footer === null ? look.labels.claude : `${look.labels.claude}   ${footer}`
       const maxLabel = urlLabelMax(await $.env.get('TERM_PROGRAM'), await $.env.get('FORCE_HYPERLINK'))
       const measured = measureText(segments)
       const width = bubbleWidth(
@@ -528,14 +609,15 @@ export const register: Register = (on, options) => {
       const body = segmentsBody(
         table,
         segments,
-        settings.codeBackground,
+        look.codeBackground,
         width - BUBBLE_INSET,
         maxLabel,
       )
 
       return bubble(table, {
-        speaker: settings.claude,
-        label: e.props.isFirstOfReply ? ASSISTANT_LABEL : null,
+        look,
+        speaker: look.claude,
+        label: e.props.isFirstOfReply ? look.labels.claude : null,
         footer,
         width,
         side: 'left',
@@ -596,7 +678,8 @@ export const register: Register = (on, options) => {
       }
 
       const isWorking = e.props.mode === 'tool-use' || e.props.mode === 'tool-input'
-      const message = isWorking ? 'Claude is working' : 'Claude is typing'
+      const { spinner } = await lookOf($, settings)
+      const message = isWorking ? spinner.working : spinner.typing
 
       return next({ ...e, props: { ...e.props, message } })
     },
@@ -615,21 +698,23 @@ export const register: Register = (on, options) => {
 
       if (!isPlain) {
         const table = $.ui.resolve(e)
+        const look = await lookOf($, settings)
         const room = (e.viewport?.columns ?? DEFAULT_COLUMNS) - e.props.tool.length - 24
         const summary = toolSummary(e.props.input, room)
         const outcome = isInterrupted ? 'interrupted' : 'failed'
 
-        const chatWidth = chatColumns(e.viewport?.columns, settings.maxWidth)
+        const chatWidth = chatColumns(e.viewport?.columns, look.maxWidth)
 
         return foldedRow($, table, {
           rowId: e.requestId,
           parts: [
             { text: `${e.props.tool}${summary === '' ? '' : ` · ${summary}`} · ` },
-            { text: outcome, color: WARN_COLOR },
+            { text: outcome, color: look.warnColor },
           ],
-          color: settings.toolColor,
+          color: look.toolColor,
           isOpen: (await read($, opened)).includes(e.requestId),
           content: outputWindow($, table, {
+            look,
             windowKey: e.requestId,
             view: callView(e.props.tool, e.props.input, e.props.output, outcome),
             offset: (await read($, scrolled))[e.requestId] ?? 0,
@@ -639,7 +724,9 @@ export const register: Register = (on, options) => {
       }
 
       const table = $.ui.resolve(e)
-      const chatWidth = chatColumns(e.viewport?.columns, settings.maxWidth)
+
+      const look = await lookOf($, settings)
+      const chatWidth = chatColumns(e.viewport?.columns, look.maxWidth)
       const stat = FILE_TOOLS.has(e.props.tool) ? diffStat(e.props.input, e.props.output) : null
 
       // A file change: its diff chip, folded; a click opens the diff.
@@ -647,9 +734,10 @@ export const register: Register = (on, options) => {
         return foldedRow($, table, {
           rowId: e.requestId,
           parts: [{ text: diffChip(stat) }],
-          color: settings.toolColor,
+          color: look.toolColor,
           isOpen: (await read($, opened)).includes(e.requestId),
           content: outputWindow($, table, {
+            look,
             windowKey: e.requestId,
             view: callView(e.props.tool, e.props.input, e.props.output, 'ok'),
             offset: (await read($, scrolled))[e.requestId] ?? 0,
@@ -658,18 +746,19 @@ export const register: Register = (on, options) => {
         })
       }
 
-      if (settings.toolRows === 'hidden') {
+      if (look.toolRows === 'hidden') {
         return <table.Box />
       }
 
       if (AGENT_TOOLS.has(e.props.tool)) {
         const input = asRecord(e.props.input)
-        const kind = typeof input.subagent_type === 'string' ? input.subagent_type : AGENT_LABEL
+        const kind = typeof input.subagent_type === 'string' ? input.subagent_type : look.labels.agent
         const task = typeof input.description === 'string' ? input.description : ''
         const text = task === '' ? '✓ done' : `${task}  ✓ done`
 
         return bubble(table, {
-          speaker: settings.agent,
+          look,
+          speaker: look.agent,
           label: kind,
           width: bubbleWidth(text, kind, chatWidth, USER_SHARE),
           side: 'left',
@@ -713,6 +802,8 @@ export const register: Register = (on, options) => {
       }
 
       const table = $.ui.resolve(e)
+
+      const look = await lookOf($, settings)
       const failed = calls.filter(call => call.isErrored || call.isInterrupted).length
 
       // A run with a failed or denied call, or rows beside its calls (a hook's,
@@ -721,7 +812,7 @@ export const register: Register = (on, options) => {
         const tools = groupSummary(calls.map(call => call.tool))
         const openRows = await read($, opened)
         const offsets = await read($, scrolled)
-        const chatWidth = chatColumns(e.viewport?.columns, settings.maxWidth)
+        const chatWidth = chatColumns(e.viewport?.columns, look.maxWidth)
         const room = chatWidth - WINDOW_INSET - 12
         const views: CallRef[] = calls.map((call, index) => ({
           key: `${e.requestId}:${call.tool_use_id ?? index}`,
@@ -737,7 +828,7 @@ export const register: Register = (on, options) => {
           const parts: Part[] = [
             {
               text: OUTCOME_MARK[view.outcome],
-              color: view.outcome === 'ok' ? undefined : WARN_COLOR,
+              color: view.outcome === 'ok' ? undefined : look.warnColor,
             },
             { text: ` ${view.tool}${summary === '' ? '' : ` · ${summary}`}` },
           ]
@@ -747,6 +838,7 @@ export const register: Register = (on, options) => {
               {foldButton($, table, view.key, parts, isOpen)}
               {isOpen
                 ? outputWindow($, table, {
+                    look,
                     windowKey: view.key,
                     view: callView(view.tool, view.input, view.output, view.outcome),
                     offset: offsets[view.key] ?? 0,
@@ -761,15 +853,15 @@ export const register: Register = (on, options) => {
           rowId: e.requestId,
           parts:
             failed > 0
-              ? [{ text: `${tools} · ` }, { text: `${failed} not run or failed`, color: WARN_COLOR }]
+              ? [{ text: `${tools} · ` }, { text: `${failed} not run or failed`, color: look.warnColor }]
               : [{ text: tools }],
-          color: settings.toolColor,
+          color: look.toolColor,
           isOpen: openRows.includes(e.requestId),
           content,
         })
       }
 
-      if (settings.toolRows === 'hidden') {
+      if (look.toolRows === 'hidden') {
         return <table.Box />
       }
 
@@ -789,19 +881,21 @@ export const register: Register = (on, options) => {
 
       const table = $.ui.resolve(e)
 
+      const look = await lookOf($, settings)
+
       const body = (
         <table.Box flexDirection="column">
           {segmentsBody(
             table,
             splitSegments(text),
-            settings.codeBackground,
-            chatColumns(e.viewport?.columns, settings.maxWidth) - WINDOW_INSET,
+            look.codeBackground,
+            chatColumns(e.viewport?.columns, look.maxWidth) - WINDOW_INSET,
             urlLabelMax(await $.env.get('TERM_PROGRAM'), await $.env.get('FORCE_HYPERLINK')),
           )}
         </table.Box>
       )
 
-      return notification(table, body, settings.noticeColor)
+      return notification(table, body, look.noticeColor)
     },
   ).catch((_, e, next) => next(e))
 }

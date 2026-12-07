@@ -11,6 +11,8 @@ declare module 'claude-code' {
       opened: string[]
       /** Where each opened output window is scrolled to, by window key. */
       scrolled: Record<string, number>
+      /** The theme rows are drawn in (/chat theme), seeded from the store. */
+      theme: string
     }
   }
 }

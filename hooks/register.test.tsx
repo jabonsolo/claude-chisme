@@ -5,6 +5,8 @@ import { diffChip, diffStat, shortPath } from './diffstat'
 import { foldText, formatClock, formatDuration } from './format'
 import { borderLabel, bubbleWidth, chatColumns } from './layout'
 import { DEFAULTS, readSettings } from './settings'
+import { THEME_NAMES, isTheme, nextTheme, randomTheme, resolveLook } from './themes'
+import { parseChat, pickTheme, themeList } from './register'
 import { measureText, splitSegments } from './segments'
 import { addStamp, isStamped, stampLabel } from './stamps'
 import { drawsLinks, linkify, shortUrl, shownText } from './links'
@@ -822,5 +824,113 @@ test('a subagent hand-back draws nothing', async ($, on) => {
   })
 
   expect(await ui.findAll({ type: 'Text' })).toHaveLength(0)
+  await ui.unmount()
+})
+
+test('/chat parses toggles, theme lists and theme picks', () => {
+  expect(parseChat('')).toEqual({ kind: 'toggle', isOff: null })
+  expect(parseChat(' OFF ')).toEqual({ kind: 'toggle', isOff: true })
+  expect(parseChat('theme')).toEqual({ kind: 'themes' })
+  expect(parseChat('themes')).toEqual({ kind: 'themes' })
+  expect(parseChat('theme Neon')).toEqual({ kind: 'theme', name: 'neon' })
+  expect(parseChat('theme neon extra')).toEqual({ kind: 'usage' })
+  expect(parseChat('loud')).toEqual({ kind: 'usage' })
+})
+
+test('every theme fills every colour and keeps the /config layout', () => {
+  const settings = readSettings({ maxWidth: 90, userSide: 'left' })
+
+  for (const name of THEME_NAMES) {
+    const look = resolveLook(name, settings)
+
+    expect(look.theme).toBe(name)
+    expect(look.maxWidth).toBe(90)
+    expect(look.userSide).toBe('left')
+    for (const color of [look.user.color, look.claude.color, look.agent.color, look.warnColor, look.toolColor]) {
+      expect(color).toBeTruthy()
+    }
+    expect(look.labels.claude).toBeTruthy()
+  }
+})
+
+test('classic is /config\'s colours; an unknown name falls back to it', () => {
+  const settings = readSettings({ userFill: '#000001' })
+
+  expect(resolveLook('classic', settings).user.fill).toBe('#000001')
+  expect(resolveLook('nope', settings).theme).toBe('classic')
+  expect(resolveLook('nope', settings).claude).toEqual(DEFAULTS.claude)
+})
+
+test('next wraps round, random never repeats, unknown words pick nothing', () => {
+  const last = THEME_NAMES[THEME_NAMES.length - 1] ?? ''
+
+  expect(nextTheme(last)).toBe('classic')
+  expect(nextTheme('classic')).toBe(THEME_NAMES[1])
+  for (const roll of [0, 0.3, 0.6, 0.999]) {
+    expect(randomTheme('neon', roll)).not.toBe('neon')
+    expect(isTheme(randomTheme('neon', roll))).toBe(true)
+  }
+  expect(pickTheme('next', 'classic', 0)).toBe(THEME_NAMES[1])
+  expect(pickTheme('sakura', 'classic', 0)).toBe('sakura')
+  expect(pickTheme('mauve', 'classic', 0)).toBeNull()
+  expect(themeList('irc')).toMatch(/\*\*irc\*\* \(current\)/)
+})
+
+test('/chat theme redraws bubbles in the theme', async ($, on) => {
+  engineDraws(on)
+  on('command.register', () => ({ value: { command: 'chat' } }))
+
+  mock.store(on)
+  expect((await runChat($, 'theme phosphor')).text).toMatch(/^Theme: phosphor\./)
+
+  const user = await $.ui.mount(USER)
+  expect(await user.find({ type: 'Text', text: /^> you@tty $/ })).toBeTruthy()
+  const boxes = await user.findAll({ type: 'Box' })
+  expect(boxes.some(box => box.props.borderStyle === 'single' && box.props.borderColor === '#7dff9a')).toBe(true)
+  // A flat theme draws no raised edge.
+  expect(boxes.filter(box => box.props.backgroundColor === '#04210f')).toHaveLength(1)
+  await user.unmount()
+
+  const claude = await $.ui.mount(ASSISTANT)
+  expect(await claude.find({ type: 'Text', text: /^\$ claude@tty $/ })).toBeTruthy()
+  await claude.unmount()
+})
+
+test('an unknown theme lists the themes and changes nothing', async ($, on) => {
+  engineDraws(on)
+  on('command.register', () => ({ value: { command: 'chat' } }))
+
+  expect((await runChat($, 'theme mauve')).text).toMatch(/^No theme "mauve"/)
+  const ui = await $.ui.mount(USER)
+  expect(await ui.find({ type: 'Text', text: /^◉ You $/ })).toBeTruthy()
+  await ui.unmount()
+})
+
+test('a theme chosen in an earlier session comes back at start', async ($, on) => {
+  engineDraws(on)
+  on('command.register', () => ({ value: { command: 'chat' } }))
+  on('session.start', (_, e) => ({ cwd: e.cwd }))
+  mock.store(on, { theme: 'sakura' })
+  mock.clock(on, { now: 1_000_000 })
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+
+  const ui = await $.ui.mount(USER)
+  expect(await ui.find({ type: 'Text', text: /^❀ You $/ })).toBeTruthy()
+  await ui.unmount()
+})
+
+test('the spinner speaks the theme\'s words', async ($, on) => {
+  on('ui.render', ($, e) => {
+    const { Text } = $.ui.resolve(e)
+    const props = e.props as { message: string | null }
+
+    return <Text>{props.message ?? 'engine'}</Text>
+  })
+  on('command.register', () => ({ value: { command: 'chat' } }))
+  mock.store(on)
+  await runChat($, 'theme ember')
+
+  const ui = await $.ui.mount(SPINNER)
+  expect(await ui.find({ type: 'Text', text: /Claude is stoking the fire/ })).toBeTruthy()
   await ui.unmount()
 })
