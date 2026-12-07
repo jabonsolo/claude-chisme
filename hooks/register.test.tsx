@@ -5,8 +5,9 @@ import { diffChip, diffStat, shortPath } from './diffstat'
 import { foldText, formatClock, formatDuration } from './format'
 import { borderLabel, bubbleWidth, chatColumns } from './layout'
 import { DEFAULTS, readSettings } from './settings'
-import { THEME_NAMES, isTheme, nextTheme, randomTheme, resolveLook } from './themes'
-import { parseChat, pickTheme, themeList } from './register'
+import { STYLE_NAMES, THEME_NAMES, isTheme, nextTheme, randomTheme, resolveLook, themeStyle } from './themes'
+import { parseChat, pickStyle, pickTheme, styleList, themeList } from './register'
+import { logName } from './bubbles'
 import { measureText, splitSegments } from './segments'
 import { addStamp, isStamped, stampLabel } from './stamps'
 import { drawsLinks, linkify, shortUrl, shownText } from './links'
@@ -881,7 +882,9 @@ test('/chat theme redraws bubbles in the theme', async ($, on) => {
   on('command.register', () => ({ value: { command: 'chat' } }))
 
   mock.store(on)
-  expect((await runChat($, 'theme phosphor')).text).toMatch(/^Theme: phosphor\./)
+  expect((await runChat($, 'theme phosphor')).text).toMatch(/^Theme: phosphor\..*; bar bubbles\.$/)
+  // In a card, to see the theme's border and flat edge.
+  await runChat($, 'style card')
 
   const user = await $.ui.mount(USER)
   expect(await user.find({ type: 'Text', text: /^> you@tty $/ })).toBeTruthy()
@@ -915,7 +918,8 @@ test('a theme chosen in an earlier session comes back at start', async ($, on) =
   await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
 
   const ui = await $.ui.mount(USER)
-  expect(await ui.find({ type: 'Text', text: /^❀ You $/ })).toBeTruthy()
+  // sakura brings pill bubbles: the name is the fill's first line.
+  expect(await ui.find({ type: 'Text', text: /^❀ You$/ })).toBeTruthy()
   await ui.unmount()
 })
 
@@ -932,5 +936,129 @@ test('the spinner speaks the theme\'s words', async ($, on) => {
 
   const ui = await $.ui.mount(SPINNER)
   expect(await ui.find({ type: 'Text', text: /Claude is stoking the fire/ })).toBeTruthy()
+  await ui.unmount()
+})
+
+test('/chat parses style lists and picks', () => {
+  expect(parseChat('style')).toEqual({ kind: 'styles' })
+  expect(parseChat('styles')).toEqual({ kind: 'styles' })
+  expect(parseChat('style Pill')).toEqual({ kind: 'style', name: 'pill' })
+  expect(pickStyle('bar', 'auto', 0)).toBe('bar')
+  expect(pickStyle('auto', 'bar', 0)).toBe('auto')
+  expect(pickStyle('next', 'auto', 0)).toBe(STYLE_NAMES[0])
+  expect(pickStyle('next', STYLE_NAMES[STYLE_NAMES.length - 1] ?? '', 0)).toBe('auto')
+  expect(pickStyle('random', 'pill', 0.5)).not.toBe('pill')
+  expect(pickStyle('wobbly', 'auto', 0)).toBeNull()
+  expect(styleList('auto', 'irc')).toMatch(/\*\*auto\*\* \(current\): the theme's own, log for irc/)
+})
+
+test('a chosen style wins over the theme\'s own; auto follows the theme', () => {
+  const settings = readSettings({})
+
+  expect(themeStyle('irc')).toBe('log')
+  expect(resolveLook('irc', settings).style).toBe('log')
+  expect(resolveLook('irc', settings, 'pill').style).toBe('pill')
+  expect(resolveLook('irc', settings, 'auto').style).toBe('log')
+  expect(resolveLook('classic', settings).style).toBe('card')
+})
+
+test('a log names the speaker IRC style', () => {
+  expect(logName('@', '<claude>')).toBe('@ <claude>')
+  expect(logName('✻', 'Claude')).toBe('✻ Claude:')
+})
+
+const drawIn = async (
+  $: Parameters<TestBody>[0],
+  style: string,
+  message: Parameters<Parameters<TestBody>[0]['ui']['mount']>[0],
+) => {
+  await runChat($, `style ${style}`)
+
+  return $.ui.mount(message)
+}
+
+test('every style draws your prompt and Claude\'s reply with their names', async ($, on) => {
+  engineDraws(on)
+  on('command.register', () => ({ value: { command: 'chat' } }))
+  mock.store(on)
+
+  for (const style of STYLE_NAMES) {
+    const user = await drawIn($, style, USER)
+    expect(await user.find({ type: 'Text', text: /fix the CI job/ })).toBeTruthy()
+    expect(await user.find({ type: 'Text', text: /You/ })).toBeTruthy()
+    await user.unmount()
+
+    const claude = await drawIn($, style, ASSISTANT)
+    expect(await claude.find({ type: 'Markdown' })).toBeTruthy()
+    expect(await claude.find({ type: 'Text', text: /Claude/ })).toBeTruthy()
+    await claude.unmount()
+  }
+})
+
+test('pill drops the border and caps the fill; bar draws a bar in your colour', async ($, on) => {
+  engineDraws(on)
+  on('command.register', () => ({ value: { command: 'chat' } }))
+  mock.store(on)
+
+  const pill = await drawIn($, 'pill', USER)
+  const pillBoxes = await pill.findAll({ type: 'Box' })
+  expect(pillBoxes.some(box => box.props.borderStyle !== undefined)).toBe(false)
+  expect(pillBoxes.some(box => box.props.backgroundColor === DEFAULTS.user.fill)).toBe(true)
+  expect(await pill.find({ type: 'Text', text: /^▄+$/ })).toBeTruthy()
+  expect(await pill.find({ type: 'Text', text: /^◉ You$/ })).toBeTruthy()
+  await pill.unmount()
+
+  await runChat($, 'theme neon')
+  const bar = await drawIn($, 'bar', USER)
+  const barBoxes = await bar.findAll({ type: 'Box' })
+  expect(barBoxes.some(box => box.props.backgroundColor === '#ff4fd8' && box.props.width === 1)).toBe(true)
+  await bar.unmount()
+})
+
+test('shadow shades down and right; tail hangs a tail under the corner', async ($, on) => {
+  engineDraws(on)
+  on('command.register', () => ({ value: { command: 'chat' } }))
+  mock.store(on)
+
+  const shadow = await drawIn($, 'shadow', ASSISTANT)
+  expect(await shadow.find({ type: 'Text', text: /^░+$/ })).toBeTruthy()
+  await shadow.unmount()
+
+  const left = await drawIn($, 'tail', ASSISTANT)
+  expect(await left.find({ type: 'Text', text: '◤' })).toBeTruthy()
+  await left.unmount()
+
+  const right = await drawIn($, 'tail', USER)
+  expect(await right.find({ type: 'Text', text: '◥' })).toBeTruthy()
+  await right.unmount()
+})
+
+test('log puts the name before the text; a later part lines up under it', async ($, on) => {
+  engineDraws(on)
+  on('command.register', () => ({ value: { command: 'chat' } }))
+  mock.store(on)
+  await runChat($, 'theme irc')
+
+  const first = await $.ui.mount(ASSISTANT)
+  expect(await first.find({ type: 'Text', text: '@ <claude>' })).toBeTruthy()
+  expect((await first.findAll({ type: 'Box' })).some(box => box.props.borderStyle !== undefined)).toBe(false)
+  await first.unmount()
+
+  const later = await $.ui.mount({ ...ASSISTANT, props: { ...ASSISTANT.props, isFirstOfReply: false } })
+  expect(await later.find({ type: 'Text', text: /claude/ })).toBeFalsy()
+  expect((await later.findAll({ type: 'Box' })).some(box => box.props.width === 11)).toBe(true)
+  await later.unmount()
+})
+
+test('a style chosen in an earlier session comes back at start', async ($, on) => {
+  engineDraws(on)
+  on('command.register', () => ({ value: { command: 'chat' } }))
+  on('session.start', (_, e) => ({ cwd: e.cwd }))
+  mock.store(on, { style: 'pill' })
+  mock.clock(on, { now: 1_000_000 })
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+
+  const ui = await $.ui.mount(USER)
+  expect(await ui.find({ type: 'Text', text: /^▄+$/ })).toBeTruthy()
   await ui.unmount()
 })

@@ -5,6 +5,30 @@ export type BorderStyle = 'round' | 'single' | 'double' | 'bold' | 'classic' | '
 
 export type Labels = { user: string; claude: string; agent: string }
 
+/** The shape a message is drawn in, apart from its colours. */
+export type BubbleStyle = 'card' | 'tail' | 'pill' | 'bar' | 'shadow' | 'log'
+
+const STYLE_BLURBS: Record<BubbleStyle, string> = {
+  card: 'bordered card, name in the top border, raised edge',
+  tail: 'speech bubble with a tail under the speaker\'s corner',
+  pill: 'borderless filled block with rounded half-block caps',
+  bar: 'Slack-style: a coloured bar, a bold name line, no box',
+  shadow: 'bordered window with a ░ drop shadow',
+  log: 'IRC log: name then text on the same line, no box',
+}
+
+/** Style names in the order /chat style lists and cycles them. */
+export const STYLE_NAMES = Object.keys(STYLE_BLURBS) as BubbleStyle[]
+
+/** Follow the theme's own style. */
+export const AUTO_STYLE = 'auto'
+
+export const isStyle = (name: unknown): name is BubbleStyle =>
+  typeof name === 'string' && (STYLE_NAMES as string[]).includes(name)
+
+export const styleBlurb = (name: string): string =>
+  isStyle(name) ? STYLE_BLURBS[name] : 'whatever the theme brings'
+
 /** What a theme decides: colours, glyphs, names, borders and the spinner's words. */
 type Palette = {
   blurb: string
@@ -13,6 +37,8 @@ type Palette = {
   agent: Speaker
   labels: Labels
   border: BorderStyle
+  /** The theme's own bubble style, used while /chat style is auto. */
+  style: BubbleStyle
   /** Draw the one-cell raised edge under and beside each bubble. */
   isRaised: boolean
   codeBackground: string
@@ -35,6 +61,7 @@ const CLASSIC_LABELS: Labels = { user: 'You', claude: 'Claude', agent: 'Agent' }
 const CLASSIC_EXTRAS = {
   labels: CLASSIC_LABELS,
   border: 'round',
+  style: 'card',
   isRaised: true,
   warnColor: '#d7a65f',
   diffAdded: '#8fbf7f',
@@ -51,6 +78,7 @@ const PALETTES: Record<string, Palette> = {
     agent: { color: '#f9c80e', fill: '#2a2208', avatar: '◆' },
     labels: CLASSIC_LABELS,
     border: 'bold',
+    style: 'shadow',
     isRaised: true,
     codeBackground: '#1b1030',
     noticeColor: '#8a5cf6',
@@ -67,6 +95,7 @@ const PALETTES: Record<string, Palette> = {
     agent: { color: '#b8ff5c', fill: '#0f1f05', avatar: '&' },
     labels: { user: 'you@tty', claude: 'claude@tty', agent: 'agent@tty' },
     border: 'single',
+    style: 'bar',
     isRaised: false,
     codeBackground: '#0a2a12',
     noticeColor: '#1f9e3f',
@@ -83,6 +112,7 @@ const PALETTES: Record<string, Palette> = {
     agent: { color: '#c9a7eb', fill: '#2a2236', avatar: '❁' },
     labels: CLASSIC_LABELS,
     border: 'round',
+    style: 'pill',
     isRaised: true,
     codeBackground: '#3b2a33',
     noticeColor: '#b08a9a',
@@ -99,6 +129,7 @@ const PALETTES: Record<string, Palette> = {
     agent: { color: '#b48ead', fill: '#332c3c', avatar: '✧' },
     labels: CLASSIC_LABELS,
     border: 'round',
+    style: 'tail',
     isRaised: true,
     codeBackground: '#3b4252',
     noticeColor: '#4c566a',
@@ -115,6 +146,7 @@ const PALETTES: Record<string, Palette> = {
     agent: { color: '#e0c068', fill: '#29220f', avatar: '⁂' },
     labels: CLASSIC_LABELS,
     border: 'round',
+    style: 'pill',
     isRaised: true,
     codeBackground: '#3a2418',
     noticeColor: '#8a6a50',
@@ -131,6 +163,7 @@ const PALETTES: Record<string, Palette> = {
     agent: { color: '#9e9e9e', fill: '#222222', avatar: '▪' },
     labels: { user: 'YOU', claude: 'CLAUDE', agent: 'AGENT' },
     border: 'double',
+    style: 'shadow',
     isRaised: true,
     codeBackground: '#333333',
     noticeColor: '#757575',
@@ -147,6 +180,7 @@ const PALETTES: Record<string, Palette> = {
     agent: { color: '#87d787', fill: undefined, avatar: '%' },
     labels: { user: '<you>', claude: '<claude>', agent: '<agent>' },
     border: 'classic',
+    style: 'log',
     isRaised: false,
     codeBackground: '#262626',
     noticeColor: '#808080',
@@ -167,29 +201,39 @@ export const isTheme = (name: unknown): name is string =>
 export const themeBlurb = (name: string): string =>
   PALETTES[name]?.blurb ?? 'your /config colours (the default)'
 
-/** The look rows are drawn with; an unknown name falls back to classic. */
-export const resolveLook = (name: string, settings: Settings): Look => {
+/** The style a theme draws in by itself. */
+export const themeStyle = (name: string): BubbleStyle => PALETTES[name]?.style ?? CLASSIC_EXTRAS.style
+
+/**
+ * The look rows are drawn with; an unknown theme falls back to classic, and
+ * a style other than a known one (auto) to the theme's own.
+ */
+export const resolveLook = (name: string, settings: Settings, style: string = AUTO_STYLE): Look => {
   const palette = PALETTES[name]
+  const base =
+    palette === undefined
+      ? { ...settings, ...CLASSIC_EXTRAS, theme: DEFAULT_THEME }
+      : { ...settings, ...withoutBlurb(palette), theme: name }
 
-  if (palette === undefined) {
-    return { ...settings, ...CLASSIC_EXTRAS, theme: DEFAULT_THEME }
-  }
-
-  const { blurb: _blurb, ...look } = palette
-
-  return { ...settings, ...look, theme: name }
+  return isStyle(style) ? { ...base, style } : base
 }
 
-/** The theme after `current`, wrapping round. */
-export const nextTheme = (current: string): string => {
-  const index = THEME_NAMES.indexOf(current)
+const withoutBlurb = ({ blurb: _blurb, ...look }: Palette): Omit<Palette, 'blurb'> => look
 
-  return THEME_NAMES[(index + 1) % THEME_NAMES.length] ?? DEFAULT_THEME
+/** The theme after `current`, wrapping round. */
+export const nextTheme = (current: string): string => nextOf(THEME_NAMES, current)
+
+/** The name after `current` in `names`, wrapping round. */
+export const nextOf = (names: readonly string[], current: string): string =>
+  names[(names.indexOf(current) + 1) % names.length] ?? names[0] ?? ''
+
+/** A name in `names` other than `current`, picked by `roll` in [0, 1). */
+export const randomOf = (names: readonly string[], current: string, roll: number): string => {
+  const others = names.filter(name => name !== current)
+
+  return others[Math.floor(roll * others.length) % others.length] ?? names[0] ?? ''
 }
 
 /** A theme other than `current`, picked by `roll` in [0, 1). */
-export const randomTheme = (current: string, roll: number): string => {
-  const others = THEME_NAMES.filter(name => name !== current)
-
-  return others[Math.floor(roll * others.length) % others.length] ?? DEFAULT_THEME
-}
+export const randomTheme = (current: string, roll: number): string =>
+  randomOf(THEME_NAMES, current, roll)

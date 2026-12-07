@@ -1,7 +1,7 @@
 {
   "name": "chat-bubbles",
-  "version": "0.8.0",
-  "description": "Draws the terminal transcript as a messenger-style chat with speech bubbles, in switchable themes",
+  "version": "0.9.0",
+  "description": "Draws the terminal transcript as a messenger-style chat with speech bubbles, in switchable themes and bubble styles",
   "types": "./types/index.d.ts",
   "userConfig": {
     "userSide": {

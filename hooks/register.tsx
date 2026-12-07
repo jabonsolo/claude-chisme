@@ -1,6 +1,7 @@
 import { atom, read, update } from 'claude-code'
 import type { Elements, Register, RenderChildren } from 'claude-code'
 
+import { bubble } from './bubbles'
 import { diffChip, diffStat } from './diffstat'
 import { MAX_URL_LABEL, drawsLinks, linkify, shownText } from './links'
 import { foldText, formatClock, formatDuration } from './format'
@@ -8,24 +9,30 @@ import {
   ASSISTANT_SHARE,
   AVATAR_COLUMNS,
   USER_SHARE,
-  borderLabel,
   bubbleWidth,
   chatColumns,
 } from './layout'
 import { measureText, splitSegments } from './segments'
 import type { Segment } from './segments'
 import { readSettings } from './settings'
-import type { Settings, Speaker } from './settings'
+import type { Settings } from './settings'
 import { addStamp, isStamped, stampLabel } from './stamps'
 import { groupSummary, toolSummary } from './summary'
 import {
+  AUTO_STYLE,
   DEFAULT_THEME,
+  STYLE_NAMES,
   THEME_NAMES,
+  isStyle,
   isTheme,
+  nextOf,
   nextTheme,
+  randomOf,
   randomTheme,
   resolveLook,
+  styleBlurb,
   themeBlurb,
+  themeStyle,
 } from './themes'
 import type { Look } from './themes'
 import { callView, noticeParts, windowOf } from './window'
@@ -42,9 +49,11 @@ const AGENT_TOOLS = new Set(['Agent', 'Task'])
 const USAGE = [
   'Usage: /chat [on|off]. With no argument it toggles the chat view.',
   '       /chat theme [<name>|next|random]. With no name it lists the themes.',
+  '       /chat style [<name>|auto|next|random]. With no name it lists the bubble styles.',
 ].join('\n')
-// The store key the chosen theme is kept under, across sessions.
+// The store keys the chosen theme and bubble style are kept under, across sessions.
 const THEME_KEY = 'theme'
+const STYLE_KEY = 'style'
 
 const isOff = atom({ plugin: 'chat-bubbles', key: 'isOff' } as const, false)
 const stamps = atom({ plugin: 'chat-bubbles', key: 'stamps' } as const, {})
@@ -59,117 +68,13 @@ const WINDOW_LINES = 10
 const WINDOW_INSET = 12
 // The theme rows are drawn in; a write redraws every row that read it.
 const theme = atom({ plugin: 'chat-bubbles', key: 'theme' } as const, DEFAULT_THEME)
+// The bubble style, or auto for the theme's own.
+const bubbleStyle = atom({ plugin: 'chat-bubbles', key: 'style' } as const, AUTO_STYLE)
 
 /** A run of text in a folded line, in its own colour or the line's dim. */
 type Part = { text: string; color?: string }
 
 type Table = Elements['terminal']
-
-type BubbleArgs = {
-  look: Look
-  speaker: Speaker
-  label: string | null
-  /** Drawn in the bottom border's right end: the turn's time. */
-  footer?: string | null
-  width: number
-  side: 'left' | 'right'
-  chatWidth: number
-  body: RenderChildren
-}
-
-/**
- * A filled, bordered bubble. The speaker's avatar and name sit in its top
- * border: the Box API has no per-side border, and a bordered Box paints its
- * border over its own children, so the label is an absolute sibling drawn
- * after the bordered Box, on its top row just past the corner.
- */
-const bubble = ({ Box, Text }: Table, args: BubbleArgs) => {
-  const { look, speaker, label, footer = null, width, side, chatWidth, body } = args
-  const gutter = <Box width={AVATAR_COLUMNS} flexShrink={0} />
-  const card = (
-    <Box flexDirection="column" width={width} flexShrink={0}>
-      <Box
-        flexDirection="column"
-        width={width}
-        borderStyle={look.border}
-        borderColor={speaker.color}
-        backgroundColor={speaker.fill}
-        paddingX={1}
-      >
-        {body}
-      </Box>
-      {label === null ? null : (
-        <Box position="absolute" top={0} left={1} height={1}>
-          <Text color={speaker.color} weight="bold">
-            {borderLabel(speaker.avatar, label, width)}
-          </Text>
-        </Box>
-      )}
-      {footer === null ? null : (
-        <Box
-          position="absolute"
-          bottom={0}
-          left={Math.max(1, width - footer.length - 4)}
-          height={1}
-        >
-          <Text dimColor>{` ${footer} `}</Text>
-        </Box>
-      )}
-    </Box>
-  )
-  // A depth edge one row down and one cell out on the bubble's own side (left
-  // for left bubbles, right for right ones), in the bubble's fill, so it reads
-  // as a raised box. The wrapper is sized exactly, so the strips can't stretch.
-  // A flat theme, or a bubble with no fill, keeps the room but draws no edge.
-  const isRight = side === 'right'
-  const hasEdge = look.isRaised && speaker.fill !== undefined
-  const raised = (
-    <Box
-      flexDirection="column"
-      width={width + 1}
-      paddingLeft={isRight ? 0 : 1}
-      paddingRight={isRight ? 1 : 0}
-      paddingBottom={1}
-      flexShrink={0}
-    >
-      {card}
-      {hasEdge ? (
-        <Box
-          position="absolute"
-          top={1}
-          bottom={0}
-          left={isRight ? width : 0}
-          width={1}
-          backgroundColor={speaker.fill}
-        />
-      ) : null}
-      {hasEdge ? (
-        <Box
-          position="absolute"
-          bottom={0}
-          left={isRight ? 1 : 0}
-          width={width}
-          height={1}
-          backgroundColor={speaker.fill}
-        />
-      ) : null}
-    </Box>
-  )
-
-  // The right bubble's shadow takes the column the spacer used, so the card
-  // itself stays where it was.
-  return isRight ? (
-    <Box flexDirection="row" justifyContent="flex-end" width={chatWidth}>
-      {raised}
-      {gutter}
-    </Box>
-  ) : (
-    <Box flexDirection="row">
-      {gutter}
-      {raised}
-    </Box>
-  )
-}
 
 /**
  * A row that isn't anyone's message (a background task's notice, a slash
@@ -386,6 +291,8 @@ export type ChatCommand =
   | { kind: 'toggle'; isOff: boolean | null }
   | { kind: 'themes' }
   | { kind: 'theme'; name: string }
+  | { kind: 'styles' }
+  | { kind: 'style'; name: string }
   | { kind: 'usage' }
 
 export const parseChat = (args: string): ChatCommand => {
@@ -397,6 +304,10 @@ export const parseChat = (args: string): ChatCommand => {
 
   if ((word === 'theme' || word === 'themes') && rest.length === 0) {
     return name === undefined ? { kind: 'themes' } : { kind: 'theme', name }
+  }
+
+  if ((word === 'style' || word === 'styles') && rest.length === 0) {
+    return name === undefined ? { kind: 'styles' } : { kind: 'style', name }
   }
 
   return { kind: 'usage' }
@@ -414,6 +325,36 @@ export const themeList = (current: string): string =>
     ),
   ].join('\n')
 
+/** The style list /chat style prints: the chosen one marked, auto saying what it gives. */
+export const styleList = (chosen: string, themeName: string): string =>
+  [
+    'Bubble styles (/chat style <name>, auto, next or random):',
+    '',
+    chosen === AUTO_STYLE
+      ? `- **auto** (current): the theme's own, ${themeStyle(themeName)} for ${themeName}`
+      : `- auto: the theme's own, ${themeStyle(themeName)} for ${themeName}`,
+    ...STYLE_NAMES.map(name =>
+      name === chosen
+        ? `- **${name}** (current): ${styleBlurb(name)}`
+        : `- ${name}: ${styleBlurb(name)}`,
+    ),
+  ].join('\n')
+
+/** The style a `/chat style <word>` lands on, or null for an unknown word. */
+export const pickStyle = (word: string, current: string, roll: number): string | null => {
+  const names = [AUTO_STYLE, ...STYLE_NAMES]
+
+  if (word === 'next') {
+    return nextOf(names, current)
+  }
+
+  if (word === 'random') {
+    return randomOf(STYLE_NAMES, current, roll)
+  }
+
+  return word === AUTO_STYLE || isStyle(word) ? word : null
+}
+
 /** The theme a `/chat theme <word>` lands on, or null for an unknown word. */
 export const pickTheme = (word: string, current: string, roll: number): string | null => {
   if (word === 'next') {
@@ -429,7 +370,7 @@ export const pickTheme = (word: string, current: string, roll: number): string |
 
 /** The look to draw with now: /config's layout in the chosen theme. */
 const lookOf = async ($: Dollar, settings: Settings): Promise<Look> =>
-  resolveLook(await read($, theme), settings)
+  resolveLook(await read($, theme), settings, await read($, bubbleStyle))
 
 export const register: Register = (on, options) => {
   const settings = readSettings(options)
@@ -441,8 +382,8 @@ export const register: Register = (on, options) => {
     loadedAt = await $.clock.now()
     await $.command.register({
       name: 'chat',
-      description: 'Chat bubble view on or off, or its theme: /chat [on|off|theme <name>]',
-      argumentHint: '[on|off|theme <name>|theme next|theme random]',
+      description: 'Chat bubble view on or off, its theme or bubble style: /chat [on|off|theme|style]',
+      argumentHint: '[on|off|theme <name|next|random>|style <name|auto|next|random>]',
     })
 
     // The theme chosen in an earlier session; one set here already wins.
@@ -450,6 +391,12 @@ export const register: Register = (on, options) => {
 
     if (isTheme(stored) && (await read($, theme)) === DEFAULT_THEME) {
       await update($, theme, () => stored)
+    }
+
+    const storedStyle = await $.store.get(STYLE_KEY)
+
+    if (isStyle(storedStyle) && (await read($, bubbleStyle)) === AUTO_STYLE) {
+      await update($, bubbleStyle, () => storedStyle)
     }
 
     return next(e)
@@ -495,8 +442,33 @@ export const register: Register = (on, options) => {
 
       await update($, theme, () => chosen)
       await $.store.set(THEME_KEY, chosen)
+      const look = await lookOf($, settings)
 
-      return { text: `Theme: ${chosen}. ${themeBlurb(chosen)}.` }
+      return { text: `Theme: ${chosen}. ${themeBlurb(chosen)}; ${look.style} bubbles.` }
+    }
+
+    if (wanted.kind === 'styles') {
+      return { text: styleList(await read($, bubbleStyle), await read($, theme)) }
+    }
+
+    if (wanted.kind === 'style') {
+      const current = await read($, bubbleStyle)
+      const chosen = pickStyle(wanted.name, current, Math.random())
+
+      if (chosen === null) {
+        return { text: `No bubble style "${wanted.name}".\n\n${styleList(current, await read($, theme))}` }
+      }
+
+      await update($, bubbleStyle, () => chosen)
+      await $.store.set(STYLE_KEY, chosen)
+      const look = await lookOf($, settings)
+
+      return {
+        text:
+          chosen === AUTO_STYLE
+            ? `Bubble style: auto, ${look.style} for ${look.theme}.`
+            : `Bubble style: ${chosen}. ${styleBlurb(chosen)}.`,
+      }
     }
 
     const wasOff = await read($, isOff)
@@ -618,6 +590,7 @@ export const register: Register = (on, options) => {
         look,
         speaker: look.claude,
         label: e.props.isFirstOfReply ? look.labels.claude : null,
+        name: look.labels.claude,
         footer,
         width,
         side: 'left',

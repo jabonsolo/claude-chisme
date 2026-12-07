@@ -27,24 +27,37 @@ ctrl+o (the full transcript) always shows Claude Code's own rows, unchanged. The
 - `/chat on`, `/chat off`: set it.
 - `/chat theme`: list the themes, the current one marked.
 - `/chat theme <name>`: switch to a theme; `next` cycles, `random` picks another.
+- `/chat style`: list the bubble styles, the current one marked.
+- `/chat style <name>`: switch the bubble style; `auto` follows the theme, `next` cycles, `random` picks another.
 - Anything else prints the usage.
 
 ## Themes
 
-A theme sets the bubbles' colours, fills, avatars and names, the border style, whether bubbles sit raised, the code, notice, tool, warning and diff colours, and the spinner's words. Layout settings (side, width, folding, tool rows) stay as `/config` has them. The chosen theme is kept across sessions; rows redraw in it at once.
+A theme sets the bubbles' colours, fills, avatars and names, the border style, whether bubbles sit raised, the code, notice, tool, warning and diff colours, the spinner's words, and a bubble style of its own. Layout settings (side, width, folding, tool rows) stay as `/config` has them. The chosen theme is kept across sessions; rows redraw in it at once.
 
-| Theme | Look |
-| --- | --- |
-| `classic` | The `/config` colours (the default) |
-| `neon` | Synthwave pink and cyan, bold borders |
-| `phosphor` | Green CRT, flat frames, `you@tty`, amber errors |
-| `sakura` | Cherry blossom pinks and lilac |
-| `frost` | Arctic blues and aurora violet |
-| `ember` | Campfire oranges |
-| `noir` | Black and white, double frames, one red |
-| `irc` | No fills, `+--+` frames, `<nick>`s with modes |
+| Theme | Look | Style |
+| --- | --- | --- |
+| `classic` | The `/config` colours (default) | card |
+| `neon` | Synthwave pink and cyan, bold borders | shadow |
+| `phosphor` | Green CRT, `you@tty`, amber errors | bar |
+| `sakura` | Cherry blossom pinks and lilac | pill |
+| `frost` | Arctic blues and aurora violet | tail |
+| `ember` | Campfire oranges | pill |
+| `noir` | Black and white, double frames, one red | shadow |
+| `irc` | No fills, `+--+` frames, `<nick>`s with modes | log |
 
-Themes live in `hooks/themes.ts`: add one to `PALETTES` and it shows in the list.
+## Bubble styles
+
+The shape a message is drawn in, apart from its colours. `/chat style auto` (the default) uses the theme's own; any other choice holds across themes and sessions.
+
+- **card:** bordered, the name in the top border, a raised edge in the fill.
+- **tail:** bordered speech bubble with a `◤` / `◥` tail under the speaker's corner.
+- **pill:** no border; a filled block with half-block caps for rounded ends, the name on its first line.
+- **bar:** Slack style; a bar in the speaker's colour, a bold name line, the text, no box.
+- **shadow:** bordered window with a `░` drop shadow down and right.
+- **log:** IRC style; the name, then the text on the same line, everyone on the left, no gaps.
+
+Themes and styles live in `hooks/themes.ts`: add a theme to `PALETTES` and it shows in the list. The shapes are drawn in `hooks/bubbles.tsx`.
 
 Outside fullscreen mode, rows already printed may keep their old look; new rows follow the setting.
 
@@ -85,12 +98,13 @@ claude plugin test ~/.claude/mods/chat-bubbles
 
 - `hooks/register.tsx`: the hooks (bubbles, footer, spinner, tool rows, system lines, `/chat`).
 - `hooks/settings.ts`: `/config` options and their defaults.
-- `hooks/themes.ts`: the themes and how a theme name becomes the look rows draw with.
+- `hooks/themes.ts`: the themes and styles, and how they become the look rows draw with.
+- `hooks/bubbles.tsx`: draws a message in each bubble style.
 - `hooks/segments.ts`: splits a reply into text and fenced code.
 - `hooks/layout.ts`, `hooks/format.ts`, `hooks/summary.ts`: widths, times, folding and tool-row summaries.
 - `hooks/diffstat.ts`: diff chips for compact tool rows.
 - `hooks/links.ts`: turns bare URLs into links and cuts long ones to fit.
 - `hooks/window.ts`: the text and paging of a call's output window.
 - `hooks/stamps.ts`: turn times kept per reply and matched to the end-of-turn line.
-- `types/index.d.ts`: the `$.state` contract (the `/chat` on/off flag, the theme, the turn times, the opened folds and where each output window is paged to).
+- `types/index.d.ts`: the `$.state` contract (the `/chat` on/off flag, the theme and bubble style, the turn times, the opened folds and where each output window is paged to).
 - `.claude-plugin/types/` is written by Claude Code on each load and is not tracked.

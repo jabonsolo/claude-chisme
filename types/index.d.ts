@@ -13,6 +13,8 @@ declare module 'claude-code' {
       scrolled: Record<string, number>
       /** The theme rows are drawn in (/chat theme), seeded from the store. */
       theme: string
+      /** The bubble style (/chat style), or auto for the theme's own. */
+      style: string
     }
   }
 }
