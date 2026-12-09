@@ -19,7 +19,7 @@ claude plugin marketplace add jabonsolo/claude-chisme
 claude plugin install chisme@jabonsolo-mods
 ```
 
-Then restart Claude Code, and run `/chisme` to pick a theme. Tested on Claude Code 2.1.340, macOS.
+Then restart Claude Code, and run `/chisme` to pick a theme. It works in Claude Code's default renderer; for clicks (opening diffs and folded calls) switch to fullscreen with `/tui fullscreen`. Tested on Claude Code 2.1.340, macOS.
 
 `/chisme off` turns it off for the session; uninstall it from `/plugin`.
 
@@ -33,7 +33,7 @@ To run it from a copy of this folder instead, start Claude Code with `claude --p
 - Finished tool calls fold away; a failed one folds into a single line you can open. ctrl+o still shows everything.
 - File edits become a diff chip (`› ✎ …/hooks/register.tsx +12 −4`); a click opens the diff.
 - Code highlighted with line numbers, tables fitted to the bubble, Mermaid blocks drawn as diagrams.
-- An animated typing bubble while Claude writes, and each turn's time in the corner of its last bubble.
+- Replies arrive like messages: an animated typing bubble while Claude writes, then the whole reply in its bubble, never raw text streaming first. Each turn's time sits in the corner of its last bubble.
 - 8 themes, each with dark and light colours, and 6 bubble styles, switched from the `/chisme` pane.
 
 <details>
@@ -78,13 +78,12 @@ It changes only what the terminal draws: what the model reads and what the trans
 ## Limitations
 
 - Terminal only: the desktop, VS Code and mobile apps show the session as usual.
-- While Claude writes, a reply's text is held back and drawn into its bubble once the block is done, so it doesn't stream in the terminal. With an app attached (desktop, VS Code, a phone) replies stream as usual.
-- Outside fullscreen mode, rows already printed may keep their old look after a change; new rows follow it.
+- Clicks need Claude Code's fullscreen renderer (`/tui fullscreen`; the classic one is the default). In the classic one everything is drawn the same, but a diff chip or a folded call can't be opened (ctrl+o still shows them), the settings pane opens under the transcript instead of beside it and works with the keys, and rows already printed may keep their old look after a change.
 - Run one mod that redraws the transcript at a time: two of them draw over the same rows.
 
 ## Command
 
-- `/chisme`: open the settings pane, docked beside the transcript. One row per choice: **Chat** (on or off), **Theme**, **Style**, **Base** and **Typing**, each `‹ value ›`, `auto` shown with what it resolved to. Below the rows, a sample prompt and reply are drawn with the real bubbles in the look you have picked. ↑ ↓ move the highlight, ← → (or Enter, space) change the value and wrap round, Esc or `q` close. A click on a row highlights it, on `‹` or `›` changes its value, on the last line closes the pane. A change applies at once, the same as the matching subcommand below, and is kept across sessions.
+- `/chisme`: open the settings pane, docked beside the transcript (under it in the classic renderer). One row per choice: **Chat** (on or off), **Theme**, **Style**, **Base** and **Typing**, each `‹ value ›`, `auto` shown with what it resolved to. Below the rows, a sample prompt and reply are drawn with the real bubbles in the look you have picked. ↑ ↓ move the highlight, ← → (or Enter, space) change the value and wrap round, Esc or `q` close. In fullscreen, a click on a row highlights it, on `‹` or `›` changes its value, on the last line closes the pane. A change applies at once, the same as the matching subcommand below, and is kept across sessions.
 - `/chisme help`: print the usage.
 - `/chisme on`, `/chisme off`, `/chisme toggle`: set the chat view, or flip it.
 - `/chisme theme`: list the themes, the current one marked.
