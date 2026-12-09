@@ -513,7 +513,7 @@ test('a teammate message draws as a bubble with its name', async ($, on) => {
   await ui.unmount()
 })
 
-test('a finished subagent call draws as an agent bubble', { options: { toolRows: 'compact' } }, async ($, on) => {
+test('a finished subagent call draws as an agent bubble', { options: { toolRows: 'compact', agentNicknames: 'off' } }, async ($, on) => {
   engineDraws(on)
   const ui = await $.ui.mount({
     ...TOOL_USE,
@@ -528,6 +528,33 @@ test('a finished subagent call draws as an agent bubble', { options: { toolRows:
   expect(
     (await ui.find({ type: 'Text', text: /Find the CI/ }))?.text,
   ).toBe('Find the CI config  ✓ done')
+  await ui.unmount()
+})
+
+test('a finished subagent draws under its nickname', { options: { toolRows: 'compact' } }, async ($, on) => {
+  engineDraws(on)
+  const props = { ...TOOL_USE.props, tool_use_id: 'toolu_nick', tool: 'Agent', input: { description: 'Find the CI config', subagent_type: 'Explore', prompt: 'x' } }
+  const ui = await $.ui.mount({ ...TOOL_USE, requestId: 'toolu_nick', props })
+
+  expect(await ui.find({ type: 'Text', text: new RegExp(`^◆ ${nicknameOf('toolu_nick')} · Explore $`) })).toBeTruthy()
+  await ui.unmount()
+})
+
+test('a subagent with no type is nicknamed under the agent label', { options: { toolRows: 'compact' } }, async ($, on) => {
+  engineDraws(on)
+  const props = { ...TOOL_USE.props, tool_use_id: 'toolu_nick', tool: 'Agent', input: { description: 'Find the CI config', prompt: 'x' } }
+  const ui = await $.ui.mount({ ...TOOL_USE, requestId: 'toolu_nick', props })
+
+  expect(await ui.find({ type: 'Text', text: new RegExp(`^◆ ${nicknameOf('toolu_nick')} · Agent $`) })).toBeTruthy()
+  await ui.unmount()
+})
+
+test('agent nicknames off keeps the plain type', { options: { toolRows: 'compact', agentNicknames: 'off' } }, async ($, on) => {
+  engineDraws(on)
+  const props = { ...TOOL_USE.props, tool_use_id: 'toolu_nick', tool: 'Agent', input: { description: 'Find the CI config', subagent_type: 'Explore', prompt: 'x' } }
+  const ui = await $.ui.mount({ ...TOOL_USE, requestId: 'toolu_nick', props })
+
+  expect(await ui.find({ type: 'Text', text: /^◆ Explore $/ })).toBeTruthy()
   await ui.unmount()
 })
 

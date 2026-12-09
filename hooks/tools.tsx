@@ -2,6 +2,8 @@ import { atom, read } from 'claude-code'
 
 import { bubble } from './bubbles'
 import { diffChip, diffStat } from './diffstat'
+import { nicknameOf } from './nicknames'
+import { viaLabel } from './origins'
 import { USER_SHARE, bubbleWidth, chatColumns } from './layout'
 import {
   DEFAULT_COLUMNS,
@@ -99,14 +101,15 @@ export function registerTools(on: On, { settings }: Context) {
       if (AGENT_TOOLS.has(e.props.tool)) {
         const input = asRecord(e.props.input)
         const kind = typeof input.subagent_type === 'string' ? input.subagent_type : look.labels.agent
+        const label = look.agentNicknames ? viaLabel(nicknameOf(e.props.tool_use_id), kind) : kind
         const task = typeof input.description === 'string' ? input.description : ''
         const text = task === '' ? '✓ done' : `${task}  ✓ done`
 
         return bubble(table, {
           look,
           speaker: look.agent,
-          label: kind,
-          width: bubbleWidth(text, kind, chatWidth, USER_SHARE),
+          label,
+          width: bubbleWidth(text, label, chatWidth, USER_SHARE),
           side: 'left',
           chatWidth,
           body: <table.Text dimColor>{text}</table.Text>,

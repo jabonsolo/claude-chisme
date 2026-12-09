@@ -14,6 +14,8 @@ export type Settings = {
   toolColor: string
   /** hidden: finished tool rows draw nothing; compact: one dim line each. */
   toolRows: 'hidden' | 'compact'
+  /** Whether subagents draw under a funny nickname. */
+  agentNicknames: boolean
   /** Columns the chat may use; 0 uses the whole terminal. */
   maxWidth: number
   userSide: 'left' | 'right'
@@ -29,6 +31,7 @@ export const DEFAULTS = {
   noticeColor: '#7a8494',
   toolColor: '#4fa3a5',
   toolRows: 'hidden',
+  agentNicknames: true,
   maxWidth: 0,
   userSide: 'right',
   foldLines: 15,
@@ -79,6 +82,7 @@ export const readSettings = (options: PluginOptions): Settings => ({
   noticeColor: text(options, 'noticeColor', DEFAULTS.noticeColor),
   toolColor: text(options, 'toolColor', DEFAULTS.toolColor),
   toolRows: options.toolRows === 'compact' ? 'compact' : 'hidden',
+  agentNicknames: options.agentNicknames !== 'off',
   maxWidth: width(options),
   userSide: options.userSide === 'left' ? 'left' : 'right',
   foldLines: lines(options),

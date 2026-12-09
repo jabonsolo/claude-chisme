@@ -82,6 +82,16 @@
         "compact"
       ]
     },
+    "agentNicknames": {
+      "type": "string",
+      "title": "Agent nicknames",
+      "description": "on: subagents get a funny nickname (Comadre Lupe · Explore) in compact rows and finish notices; off: their plain type.",
+      "default": "on",
+      "options": [
+        "on",
+        "off"
+      ]
+    },
     "noticeColor": {
       "type": "string",
       "title": "Notification color",
