@@ -34,6 +34,7 @@ To run it from a copy of this folder instead, start Claude Code with `claude --p
 - File edits become a diff chip (`› ✎ …/hooks/register.tsx +12 −4`); a click opens the diff.
 - Code highlighted with line numbers, tables fitted to the bubble, Mermaid blocks drawn as diagrams.
 - Replies arrive like messages: an animated typing bubble while Claude writes, then the whole reply in its bubble, never raw text streaming first. Each turn's time sits in the corner of its last bubble.
+- The welcome logo dresses Claude as a charro: sombrero and bigote, each picked in /config (or none).
 - 8 themes, each with dark and light colours, and 6 bubble styles, switched from the `/chisme` pane.
 
 <details>
@@ -54,7 +55,7 @@ To run it from a copy of this folder instead, start Claude Code with `claude --p
 - File changes: a finished Edit, Write or NotebookEdit folds into its diff chip behind a teal bar (`› ✎ …/hooks/register.tsx +12 −4`, `+40 new` for a new file); a click opens the diff, added lines green and removed ones red.
 - Notifications: a background task's notice and a slash command's output draw on the left, in line with the bubbles, behind a slate grey bar (`▌ Background command completed`). A notice is one line: what ran, then how it ended (a subagent's notice names its nickname: `Comadre Lupe · Answer 2+2 finished`), dim, or amber for a non-zero exit or a failed task. A command's output keeps its markdown, and its code blocks are highlighted and numbered like Claude's. A failed command keeps the normal row.
 - AskUserQuestion: a small Claude bubble above Claude Code's own question dialog (`A question for you, below:`); the questions and choices stay Claude Code's.
-- The welcome logo sits in a Claude card, its name in the top border.
+- The welcome logo sits in a Claude card, its name in the top border. Claude wears the sombrero and bigote set in /config, and is plain with both `ninguno`.
 - The run-in-background hint under a running call, and the status lines under the logo, draw as small filled pills.
 - Long messages fold after 15 lines, with `… +N lines (ctrl+o to see all)`.
 - While Claude writes a reply, an animated typing bubble stands in for the spinner (`/chisme writing` lists the designs: dots, shimmer, quill, ghost, plain; a click on the bubble moves to the next). The reply's text is held back and drawn straight into its bubble once the block is done, never streamed raw first. It is held only while every surface showing the session is a terminal: with an app attached (desktop, VS Code, a phone) replies stream as usual. A reply cut off mid-block (an interrupt, a failed request) keeps the text written so far. Otherwise the spinner reads "Claude is typing…" or "Claude is working…" (each theme has its own words).

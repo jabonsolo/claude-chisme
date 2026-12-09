@@ -1,6 +1,7 @@
 import { atom, read } from 'claude-code'
 import type { RenderChildren } from 'claude-code'
 
+import { artWidth, charroArt } from './charro'
 import { ASSISTANT_SHARE, AVATAR_COLUMNS, chatColumns } from './layout'
 import { BUBBLE_INSET } from './rows'
 import { lookOf } from './state'
@@ -127,6 +128,34 @@ const logoCard = ({ Box, Text }: Table, look: Look, logo: RenderChildren) => (
   </Box>
 )
 
+// Columns the card takes beside the logo: its left padding, border and inner padding.
+const CARD_INSET = 7
+// Columns between the art and the info lines.
+const LOGO_GAP = 3
+// Columns the info lines need before the art is worth drawing.
+const INFO_MIN_COLUMNS = 12
+// Rows of Claude himself: the info lines sit beside them, under the hat.
+const CLAUDE_ROWS = 3
+
+type WelcomeProps = { version: string; model: string; plan: string; cwd: string; agent: string | null }
+
+/** The info lines beside the logo, as the engine writes them: name and version, model and plan, then agent and folder. */
+const welcomeInfo = ({ Box, Text }: Table, props: WelcomeProps, hatRows: number) => {
+  const modelLine = [props.model, props.plan].filter((part) => part !== '').join(' · ')
+  const placeLine = [props.agent === null ? '' : `@${props.agent}`, props.cwd].filter((part) => part !== '').join(' · ')
+
+  return (
+    <Box flexDirection="column" flexGrow={1} flexShrink={1} marginTop={hatRows}>
+      <Text wrap="truncate-end">
+        <Text weight="bold">Claude Code</Text>
+        <Text dimColor>{` v${props.version}`}</Text>
+      </Text>
+      {modelLine === '' ? null : <Text dimColor wrap="truncate-end">{modelLine}</Text>}
+      {placeLine === '' ? null : <Text dimColor wrap="truncate-end">{placeLine}</Text>}
+    </Box>
+  )
+}
+
 /** The rows around the chat: the logo, the question dialog, progress hints and status notices. */
 export function registerSystem(on: On, { settings }: Context) {
   // The AskUserQuestion dialog: Claude's bubble above it, the questions drawn by the engine.
@@ -168,8 +197,36 @@ export function registerSystem(on: On, { settings }: Context) {
 
     const table = $.ui.resolve(e)
     const look = await lookOf($, settings)
+    const engineLogo = async () => logoCard(table, look, await next(e))
 
-    return logoCard(table, look, await next(e))
+    if (settings.sombrero === 'ninguno' && settings.bigote === 'ninguno') {
+      return engineLogo()
+    }
+
+    const art = charroArt(settings.sombrero, settings.bigote)
+    const columns = e.viewport?.columns
+    if (columns === undefined || columns < CARD_INSET + artWidth(art) + LOGO_GAP + INFO_MIN_COLUMNS) {
+      return engineLogo()
+    }
+
+    const { Box, Text } = table
+    const logo = (
+      <Box flexDirection="row">
+        <Box flexDirection="column" flexShrink={0}>
+          {art.map((row) => (
+            <Text>
+              {row.map((run) => (
+                <Text color={run.color} backgroundColor={run.backgroundColor}>{run.text}</Text>
+              ))}
+            </Text>
+          ))}
+        </Box>
+        <Box width={LOGO_GAP} flexShrink={0} />
+        {welcomeInfo(table, e.props, art.length - CLAUDE_ROWS)}
+      </Box>
+    )
+
+    return logoCard(table, look, logo)
   }).catch((_, e, next) => next(e))
 
   // A status line under the logo, as a centred pill: the chat's "today" divider.
