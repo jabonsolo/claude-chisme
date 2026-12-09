@@ -90,7 +90,14 @@ Colors take hex or a Claude Code theme color name. The fills are tuned for a dar
 
 ## Installing
 
-Install it from your organization's plugin library with `/plugin`, then restart Claude Code. `/chat off` turns it off for the session; uninstall it from `/plugin`.
+```sh
+claude plugin marketplace add jabonsolo/chat-bubbles
+claude plugin install chat-bubbles@jabonsolo-mods
+```
+
+Then restart Claude Code. `/chat off` turns it off for the session; uninstall it from `/plugin`.
+
+Mods run with your permissions, outside any sandbox: read the code before you install it. An organization that allows only managed mods blocks it.
 
 To run it from a copy of this folder instead, start Claude Code with `claude --plugin-dir <folder>`, or list the folder in `CLAUDE_CODE_PLUGIN_DIRS`. Running sessions pick up edits to the folder when a turn ends.
 
