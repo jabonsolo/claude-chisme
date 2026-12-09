@@ -20,6 +20,7 @@ import { addStamp, isStamped, stampLabel } from './stamps'
 import { drawsLinks, linkify, shortUrl, shownText } from './links'
 import { groupSummary, toolSummary } from './summary'
 import { callView, noticeParts, windowOf } from './window'
+import { diagramArt, diagramColours } from './diagrams'
 
 const USER = {
   plugin: 'chisme',
@@ -1792,5 +1793,70 @@ test('the pane sample is drawn in the selected theme\'s colours', async ($, on) 
   expect(boxes.some(box => box.props.borderStyle === 'single' && box.props.borderColor === '#7dff9a')).toBe(true)
   expect(await ui.find({ type: 'Text', text: /^> you@tty $/ })).toBeTruthy()
   expect(await ui.find({ type: 'Text', text: /^\$ claude@tty $/ })).toBeTruthy()
+  await ui.unmount()
+})
+
+const FLOW = 'graph LR\nA[Lint] --> B[Test]'
+
+test('a Mermaid source draws as art when it fits, else null', () => {
+  const art = diagramArt(FLOW, 80)
+
+  expect(art).not.toBeNull()
+  expect(art?.plain.join('\n')).toMatch(/Lint/)
+  expect(art?.plain.join('\n')).toMatch(/Test/)
+  expect(art?.width).toBeLessThanOrEqual(80)
+  expect(diagramArt(FLOW, 5)).toBeNull()
+  expect(diagramArt('not a diagram', 80)).toBeNull()
+  expect(diagramArt('', 80)).toBeNull()
+})
+
+test('a Mermaid source is laid out once for every ask', () => {
+  expect(diagramArt(FLOW, 80)).toBe(diagramArt(FLOW, 200))
+})
+
+test('a Mermaid block measures as its art and padding', () => {
+  const art = diagramArt(FLOW, Number.POSITIVE_INFINITY)
+  const measured = measureText(splitSegments(`\`\`\`mermaid\n${FLOW}\n\`\`\``))
+
+  expect(measured.split('\n')).toEqual(art?.plain.map(line => `  ${line}`))
+})
+
+test('diagram colours follow the theme on both bases', () => {
+  const settings = readSettings({})
+
+  for (const base of ['dark', 'light'] as const) {
+    const look = resolveLook('neon', settings, undefined, base)
+    const colours = diagramColours(look)
+
+    expect(colours.border).toBe(look.claude.color)
+    expect(colours.edge).toBe(look.noticeColor)
+    expect(colours.text).toBeUndefined()
+  }
+})
+
+test('a Mermaid block in a reply draws as a diagram, not code', async ($, on) => {
+  engineDraws(on)
+  const ui = await $.ui.mount({
+    ...ASSISTANT,
+    props: { text: `The flow:\n\`\`\`mermaid\n${FLOW}\n\`\`\``, isFirstOfReply: true },
+  })
+  const rows = (await ui.findAll({ type: 'Text' })).map(node => node.text)
+
+  expect(await ui.find({ type: 'Code' })).toBeFalsy()
+  expect(rows.some(text => /Lint/.test(text) && /Test/.test(text))).toBe(true)
+  await ui.unmount()
+})
+
+test('a Mermaid block too wide for the bubble draws as its source', async ($, on) => {
+  engineDraws(on)
+  const steps = Array.from({ length: 12 }, (_, i) => `N${i}[Step number ${i}] --> N${i + 1}[Step number ${i + 1}]`)
+  const wide = `graph LR\n${steps.join('\n')}`
+  const ui = await $.ui.mount({
+    ...ASSISTANT,
+    viewport: { columns: 60, rows: 40 },
+    props: { text: `\`\`\`mermaid\n${wide}\n\`\`\``, isFirstOfReply: true },
+  })
+
+  expect((await ui.find({ type: 'Code' }))?.props).toMatchObject({ language: 'mermaid', source: wide })
   await ui.unmount()
 })

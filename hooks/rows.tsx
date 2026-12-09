@@ -1,6 +1,8 @@
 import { atom, update } from 'claude-code'
 import type { RenderChildren } from 'claude-code'
 
+import { DIAGRAM_LANGUAGE, DIAGRAM_PADDING, diagramArt } from './diagrams'
+import type { DiagramColours } from './diagrams'
 import { MAX_URL_LABEL, drawsLinks, linkify } from './links'
 import { AVATAR_COLUMNS } from './layout'
 import type { Segment } from './segments'
@@ -197,7 +199,8 @@ export const urlLabelMax = (
 
 /**
  * Markdown runs and fenced code, code highlighted and numbered on its own
- * background; bare URLs cut to `maxLabel`, or left whole when it is null.
+ * background, a Mermaid block drawn as its diagram where it fits (in
+ * `diagram`'s colours); bare URLs cut to `maxLabel`, or left whole when it is null.
  */
 export const segmentsBody = (
   { Box, Code, Markdown, Text }: Table,
@@ -205,6 +208,7 @@ export const segmentsBody = (
   codeBackground: string,
   textWidth: number,
   maxLabel: number | null,
+  diagram: DiagramColours,
 ) =>
   segments.map((segment, index) => {
     if (segment.kind === 'markdown') {
@@ -228,6 +232,32 @@ export const segmentsBody = (
       )
     }
 
+    const art =
+      segment.language === DIAGRAM_LANGUAGE ? diagramArt(segment.source, textWidth - DIAGRAM_PADDING) : null
+
+    if (art !== null) {
+      return (
+        <Box
+          flexDirection="column"
+          backgroundColor={codeBackground}
+          paddingX={1}
+          marginTop={index === 0 ? 0 : 1}
+          marginBottom={isFollowedByText ? 1 : 0}
+        >
+          {art.styled.map(spans => (
+            <Text wrap="truncate-end">
+              {spans.length === 0
+                ? ' '
+                : spans.map(span => (
+                    <Text color={diagram[span.role]} weight={span.role === 'title' ? 'bold' : undefined}>
+                      {span.text}
+                    </Text>
+                  ))}
+            </Text>
+          ))}
+        </Box>
+      )
+    }
 
     return (
       <Box

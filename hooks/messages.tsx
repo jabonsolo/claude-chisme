@@ -1,6 +1,7 @@
 import { atom, read, update } from 'claude-code'
 
 import { bubble } from './bubbles'
+import { diagramColours } from './diagrams'
 import { foldText, formatClock, formatDuration } from './format'
 import { ASSISTANT_SHARE, AVATAR_COLUMNS, USER_SHARE, bubbleWidth, chatColumns } from './layout'
 import { shownText } from './links'
@@ -168,6 +169,7 @@ export function registerMessages(on: On, context: Context) {
         look.codeBackground,
         width - BUBBLE_INSET,
         maxLabel,
+        diagramColours(look),
       )
 
       return bubble(table, {
@@ -248,6 +250,7 @@ export function registerMessages(on: On, context: Context) {
             look.codeBackground,
             chatColumns(e.viewport?.columns, look.maxWidth) - WINDOW_INSET,
             urlLabelMax(await $.env.get('TERM_PROGRAM'), await $.env.get('FORCE_HYPERLINK')),
+            diagramColours(look),
           )}
         </table.Box>
       )

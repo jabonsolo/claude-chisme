@@ -17,6 +17,7 @@ It draws in the terminal only: the desktop, VS Code and mobile apps show the ses
 - Your prompts: right-aligned bubbles labelled **You** with a `◉` avatar.
 - Claude's replies: left-aligned bubbles labelled **Claude** with a `✻` avatar. A block Claude Code shows as a summary (the text between two tool calls, cut short) is a bubble too. A reply split by tool calls draws one bubble per part; only the first carries the label; the others have a plain top border.
 - Code blocks in replies: syntax highlighted on their own background, with line numbers.
+- Mermaid blocks in replies and command output: drawn as the diagram in box-drawing characters, frames in Claude's colour and lines in the notices', on the code background (flowchart, state, class, ER, sequence, pie, mindmap, timeline, gitGraph). One the renderer cannot draw, or wider than the bubble, stays a code block.
 - Tables in replies: laid out to fit the bubble, cells wrapped; where the columns cannot fit, each row draws as a short list instead.
 - Links in replies and command output: a bare URL is drawn as a link to itself. One over 60 characters (or too long for a line of the bubble) is cut in the middle, scheme dropped, keeping the host and the end (`gitlab.com/…merge_requests/760`); the link still opens the whole URL, and nothing wraps it into pieces. In a terminal that drops clickable links (herdr), URLs are drawn whole instead, since Claude Code would print the whole URL after a cut label anyway; `FORCE_HYPERLINK` overrides this (`1` cuts, `0` keeps whole).
 - Teammates: a message from another agent or session draws as a `◆` bubble under the agent's name.
@@ -163,6 +164,8 @@ claude plugin test .
 - `hooks/themes.ts`: the themes (each with dark and light colours) and styles, and how they become the look rows draw with.
 - `hooks/base.ts`: reads Claude Code's theme and follows its changes, to pick the dark or light colours.
 - `hooks/bubbles.tsx`: draws a message in each bubble style.
+- `hooks/diagrams.ts`: Mermaid blocks drawn as art, and their colours from the theme.
+- `vendor/lovely-mermaid/`: the Mermaid renderer, [lovely-mermaid](https://github.com/xl0/lovely-mermaid) (Apache-2.0), vendored unmodified.
 - `hooks/segments.ts`: splits a reply into text, fenced code and tables.
 - `hooks/tables.ts`: lays a markdown table out to its bubble's width, as a list where its columns cannot fit.
 - `hooks/layout.ts`, `hooks/format.ts`, `hooks/summary.ts`: widths, times, folding and tool-row summaries.

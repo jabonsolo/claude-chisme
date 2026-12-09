@@ -2,6 +2,7 @@ import { atom, read, update } from 'claude-code'
 import type { EngineInterface } from 'claude-code'
 
 import { bubble } from './bubbles'
+import { diagramColours } from './diagrams'
 import { PANE_ID, applyChoice } from './chat-command'
 import type { ChoiceKind } from './chat-command'
 import { ASSISTANT_SHARE, USER_SHARE, bubbleWidth } from './layout'
@@ -152,7 +153,7 @@ export function registerPane(on: On, context: Context) {
         width,
         side,
         chatWidth: columns,
-        body: segmentsBody(table, splitSegments(text), look.codeBackground, width - BUBBLE_INSET, null),
+        body: segmentsBody(table, splitSegments(text), look.codeBackground, width - BUBBLE_INSET, null, diagramColours(look)),
       })
     }
 

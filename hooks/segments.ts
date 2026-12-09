@@ -1,3 +1,4 @@
+import { DIAGRAM_LANGUAGE, DIAGRAM_PADDING, diagramArt } from './diagrams'
 import { readTable, tableMeasure } from './tables'
 import type { TableData } from './tables'
 
@@ -85,6 +86,12 @@ export const measureText = (segments: Segment[]): string =>
 
       if (segment.kind === 'table') {
         return tableMeasure(segment.table)
+      }
+
+      const art = segment.language === DIAGRAM_LANGUAGE ? diagramArt(segment.source, Number.POSITIVE_INFINITY) : null
+
+      if (art !== null) {
+        return art.plain.map(line => `${' '.repeat(DIAGRAM_PADDING)}${line}`).join('\n')
       }
 
       const lines = segment.source.split('\n')
