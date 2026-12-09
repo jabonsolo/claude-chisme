@@ -79,6 +79,11 @@ export const register: Register = (on, options) => {
     }
 
     return result
+  }).catch(($, e, next) => {
+    // The swap stands either way: next(e) replays what it settled to.
+    $.ui.toast(`chisme: could not restore your choices after the session changed (${next.error.message ?? next.error.kind}).`)
+
+    return next(e)
   })
 
 
