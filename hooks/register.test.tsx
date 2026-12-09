@@ -1881,3 +1881,19 @@ test('a Mermaid block too wide for the bubble draws as its source', async ($, on
   expect((await ui.find({ type: 'Code' }))?.props).toMatchObject({ language: 'mermaid', source: wide })
   await ui.unmount()
 })
+
+// The kit answers no session.load with a new id (only core does), so a /clear's
+// restore is checked live; here, a vetoed swap re-reads nothing.
+test('a refused session swap leaves the choices alone', async ($, on) => {
+  const stored: Record<string, unknown> = { theme: 'noir' }
+  baseSession(on, stored)
+  on('config.list', () => ({ value: [themeRow('dark')] }))
+  on('session.load', () => ({ skip: 'on hold' }))
+  await startSession($)
+  stored.theme = 'classic'
+  stored.base = 'light'
+
+  expect(await $.session.load({})).toEqual({ skip: 'on hold' })
+  expect((await runChat($, 'theme')).text).toMatch(/\*\*noir\*\* \(current\)/)
+  expect((await runChat($, 'base')).text).toMatch(/\*\*auto\*\* \(current\)/)
+})

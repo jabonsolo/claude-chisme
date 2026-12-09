@@ -1,5 +1,5 @@
 import { atom, read, update } from 'claude-code'
-import type { Register } from 'claude-code'
+import type { EngineInterface, Register } from 'claude-code'
 
 import { detectBase, registerBase } from './base'
 import { registerChatCommand } from './chat-command'
@@ -24,6 +24,35 @@ export { baseList, parseChat, pickBase, pickStyle, pickTheme, pickWriting, style
 export type { ChatCommand } from './chat-command'
 export { WRITING } from './typing'
 
+// The choices made in an earlier session, from the store; one set here already wins.
+async function restoreChoices($: EngineInterface): Promise<void> {
+  const stored = await $.store.get(THEME_KEY)
+
+  if (isTheme(stored) && (await read($, theme)) === DEFAULT_THEME) {
+    await update($, theme, () => stored)
+  }
+
+  const storedStyle = await $.store.get(STYLE_KEY)
+
+  if (isStyle(storedStyle) && (await read($, bubbleStyle)) === AUTO_STYLE) {
+    await update($, bubbleStyle, () => storedStyle)
+  }
+
+  const storedBase = await $.store.get(BASE_KEY)
+
+  if (isBaseChoice(storedBase) && (await read($, baseChoice)) === AUTO_BASE) {
+    await update($, baseChoice, () => storedBase)
+  }
+
+  await detectBase($)
+
+  const storedWriting = await $.store.get(WRITING_KEY)
+
+  if (isWritingDesign(storedWriting) && (await read($, writing)) === DEFAULT_WRITING) {
+    await update($, writing, () => storedWriting)
+  }
+}
+
 export const register: Register = (on, options) => {
   const context: Context = { settings: readSettings(options), loadedAt: undefined }
 
@@ -35,34 +64,21 @@ export const register: Register = (on, options) => {
       argumentHint: '[help|on|off|toggle|theme <name|next|random>|style <name|auto|next|random>|base <auto|dark|light>|writing <name|next>]',
     })
 
-    // The theme chosen in an earlier session; one set here already wins.
-    const stored = await $.store.get(THEME_KEY)
-
-    if (isTheme(stored) && (await read($, theme)) === DEFAULT_THEME) {
-      await update($, theme, () => stored)
-    }
-
-    const storedStyle = await $.store.get(STYLE_KEY)
-
-    if (isStyle(storedStyle) && (await read($, bubbleStyle)) === AUTO_STYLE) {
-      await update($, bubbleStyle, () => storedStyle)
-    }
-
-    const storedBase = await $.store.get(BASE_KEY)
-
-    if (isBaseChoice(storedBase) && (await read($, baseChoice)) === AUTO_BASE) {
-      await update($, baseChoice, () => storedBase)
-    }
-
-    await detectBase($)
-
-    const storedWriting = await $.store.get(WRITING_KEY)
-
-    if (isWritingDesign(storedWriting) && (await read($, writing)) === DEFAULT_WRITING) {
-      await update($, writing, () => storedWriting)
-    }
+    await restoreChoices($)
 
     return next(e)
+  })
+
+  // A /clear or a resume binds a session whose state starts empty, and no
+  // session.start fires for it: bring the stored choices back.
+  on('session.load', async ($, e, next) => {
+    const result = await next(e)
+
+    if (result.id !== undefined) {
+      await restoreChoices($)
+    }
+
+    return result
   })
 
 
