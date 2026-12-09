@@ -42,6 +42,8 @@ ctrl+o (the full transcript) always shows Claude Code's own rows, unchanged. The
 - `/chisme theme <name>`: switch to a theme; `next` cycles, `random` picks another.
 - `/chisme style`: list the bubble styles, the current one marked.
 - `/chisme style <name>`: switch the bubble style; `auto` follows the theme, `next` cycles, `random` picks another.
+- `/chisme base`: show the base (the terminal background the colours are tuned for) and what `auto` resolved to.
+- `/chisme base <auto|dark|light>`: `auto` (the default) follows Claude Code's own theme; `dark` or `light` holds it. Kept across sessions.
 - `/chisme writing`: list the typing bubble designs, the current one marked.
 - `/chisme writing <name>`: switch the design (`dots`, `shimmer`, `quill`, `ghost`, or `plain` for the spinner line with time and tokens); `next` cycles. Kept across sessions.
 - Anything else prints the usage.
@@ -62,6 +64,23 @@ A theme sets the bubbles' colours, fills, avatars and names, the border style, w
 | `ember` | Campfire oranges | pill |
 | `noir` | Black and white, double frames, one red | shadow |
 | `irc` | No fills, `+--+` frames, `<nick>`s with modes | log |
+
+## Light and dark
+
+Every theme has a set of colours for a dark terminal and one for a light terminal; glyphs, names, borders, bubble style and spinner words are the same in both. By default the mod follows Claude Code's own theme (`/config`, Theme): `light`, `light-daltonized` and `light-ansi` draw the light colours, any other draws the dark ones, and a change of theme redraws at once. If the theme can't be read, the mod draws for dark and shows a toast. `/chisme base dark` or `light` overrides that.
+
+| Theme | Light colours |
+| --- | --- |
+| `classic` | Pale blue, peach and lilac fills |
+| `neon` | Deep magenta and teal on pale fills |
+| `phosphor` | Brown and amber ink on paper |
+| `sakura` | Pale pink fills, dark rose text |
+| `frost` | Pale blue fills, deep blue text |
+| `ember` | Pale peach fills, dark orange text |
+| `noir` | Black ink on white and pale grey |
+| `irc` | No fills, darker nick colours |
+
+Text colours keep a contrast of 4.5 or more against their fill (or the terminal's own background, assumed `#1e1e1e` dark and `#ffffff` light), borders and bars 3 or more.
 
 ## Bubble styles
 
@@ -94,7 +113,7 @@ In `/config`, under chisme:
 | Notification color | `#7a8494` |
 | Tool run color | `#4fa3a5` |
 
-Colors take hex or a Claude Code theme color name. The fills are tuned for a dark terminal.
+Colors take hex or a Claude Code theme color name. The defaults are tuned for a dark terminal; on a light base, classic swaps any fill or color you left at its default for a light one, and a value you set stays as set.
 
 ## Installing
 
@@ -130,7 +149,8 @@ claude plugin test .
 - `hooks/hold.ts`: holds a reply's streamed text back until its block ends.
 - `hooks/writing.tsx`, `hooks/writing-frames.ts`: the typing bubble's animation and its designs' frames.
 - `hooks/settings.ts`: `/config` options and their defaults.
-- `hooks/themes.ts`: the themes and styles, and how they become the look rows draw with.
+- `hooks/themes.ts`: the themes (each with dark and light colours) and styles, and how they become the look rows draw with.
+- `hooks/base.ts`: reads Claude Code's theme and follows its changes, to pick the dark or light colours.
 - `hooks/bubbles.tsx`: draws a message in each bubble style.
 - `hooks/segments.ts`: splits a reply into text, fenced code and tables.
 - `hooks/tables.ts`: lays a markdown table out to its bubble's width, as a list where its columns cannot fit.
@@ -139,7 +159,7 @@ claude plugin test .
 - `hooks/links.ts`: turns bare URLs into links and cuts long ones to fit.
 - `hooks/window.ts`: the text and paging of a call's output window.
 - `hooks/stamps.ts`: turn times kept per reply and matched to the end-of-turn line.
-- `types/index.d.ts`: the `$.state` contract (the `/chisme` on/off flag, the theme, bubble style and typing design, the turn times, the opened folds, where each output window is paged to, how much of a reply is written, and the prompts that came from your phone).
+- `types/index.d.ts`: the `$.state` contract (the `/chisme` on/off flag, the theme, bubble style, base and typing design, the turn times, the opened folds, where each output window is paged to, how much of a reply is written, and the prompts that came from your phone).
 - `.claude-plugin/types/` is written by Claude Code on each load and is not tracked.
 
 A file that reads or writes shared state declares the atoms it uses itself (the same plugin and key name the same value), and a helper that takes `$` from another file is a function declaration: Claude Code's load-time scan follows `$` and state only that way.

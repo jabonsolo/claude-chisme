@@ -1,26 +1,33 @@
 import { atom, read, update } from 'claude-code'
 
-import { lookOf, STYLE_KEY, THEME_KEY, WRITING_KEY } from './state'
+import { BASE_KEY, lookOf, STYLE_KEY, THEME_KEY, WRITING_KEY } from './state'
 import type { Context, On } from './state'
 import {
+  AUTO_BASE,
   AUTO_STYLE,
+  BASE_NAMES,
   DEFAULT_THEME,
   STYLE_NAMES,
   THEME_NAMES,
+  isBaseChoice,
   isStyle,
   isTheme,
   nextOf,
   nextTheme,
   randomOf,
   randomTheme,
+  resolveBase,
   styleBlurb,
   themeBlurb,
   themeStyle,
 } from './themes'
 import { DEFAULT_WRITING, WRITING_DESIGNS, isWritingDesign, nextWriting, writingBlurb } from './writing-frames'
 import type { WritingDesign } from './writing-frames'
+import type { Base } from './themes'
 
 // Shared state: the same plugin and key name the same value in every file.
+const baseChoice = atom({ plugin: 'chisme', key: 'base' } as const, AUTO_BASE)
+const detectedBase = atom({ plugin: 'chisme', key: 'detectedBase' } as const, 'dark' as Base)
 const bubbleStyle = atom({ plugin: 'chisme', key: 'style' } as const, AUTO_STYLE)
 const isOff = atom({ plugin: 'chisme', key: 'isOff' } as const, false)
 const theme = atom({ plugin: 'chisme', key: 'theme' } as const, DEFAULT_THEME)
@@ -30,6 +37,7 @@ const USAGE = [
   'Usage: /chisme [on|off]. With no argument it toggles the chat view.',
   '       /chisme theme [<name>|next|random]. With no name it lists the themes.',
   '       /chisme style [<name>|auto|next|random]. With no name it lists the bubble styles.',
+  '       /chisme base [auto|dark|light]. With no name it shows the base and what auto resolved to.',
   '       /chisme writing [<name>|next]. With no name it lists the typing bubble designs.',
 ].join('\n')
 
@@ -40,6 +48,8 @@ export type ChatCommand =
   | { kind: 'theme'; name: string }
   | { kind: 'styles' }
   | { kind: 'style'; name: string }
+  | { kind: 'bases' }
+  | { kind: 'base'; name: string }
   | { kind: 'writings' }
   | { kind: 'writing'; name: string }
   | { kind: 'usage' }
@@ -59,12 +69,32 @@ export const parseChat = (args: string): ChatCommand => {
     return name === undefined ? { kind: 'styles' } : { kind: 'style', name }
   }
 
+  if (word === 'base' && rest.length === 0) {
+    return name === undefined ? { kind: 'bases' } : { kind: 'base', name }
+  }
+
   if (word === 'writing' && rest.length === 0) {
     return name === undefined ? { kind: 'writings' } : { kind: 'writing', name }
   }
 
   return { kind: 'usage' }
 }
+
+/** What /chisme base prints: the choice marked, auto saying what it resolved to. */
+export const baseList = (chosen: string, detected: Base): string =>
+  [
+    'Base: the terminal background the colours are tuned for (/chisme base <name>):',
+    '',
+    ...BASE_NAMES.map(name => {
+      const blurb =
+        name === AUTO_BASE ? `follows Claude Code's theme, ${detected} now` : `colours for a ${name} terminal`
+
+      return name === chosen ? `- **${name}** (current): ${blurb}` : `- ${name}: ${blurb}`
+    }),
+  ].join('\n')
+
+/** The choice a `/chisme base <word>` lands on, or null for an unknown word. */
+export const pickBase = (word: string): string | null => (isBaseChoice(word) ? word : null)
 
 /** The list /chisme writing prints, the current design marked. */
 export const writingList = (current: string): string =>
@@ -172,6 +202,30 @@ export function registerChatCommand(on: On, { settings }: Context) {
 
     if (wanted.kind === 'styles') {
       return { text: styleList(await read($, bubbleStyle), await read($, theme)) }
+    }
+
+    if (wanted.kind === 'bases') {
+      return { text: baseList(await read($, baseChoice), await read($, detectedBase)) }
+    }
+
+    if (wanted.kind === 'base') {
+      const current = await read($, baseChoice)
+      const chosen = pickBase(wanted.name)
+
+      if (chosen === null) {
+        return { text: `No base "${wanted.name}".\n\n${baseList(current, await read($, detectedBase))}` }
+      }
+
+      await update($, baseChoice, () => chosen)
+      await $.store.set(BASE_KEY, chosen)
+      const base = resolveBase(chosen, await read($, detectedBase))
+
+      return {
+        text:
+          chosen === AUTO_BASE
+            ? `Base: auto, ${base} (Claude Code's theme).`
+            : `Base: ${chosen}. Colours for a ${chosen} terminal.`,
+      }
     }
 
     if (wanted.kind === 'writings') {

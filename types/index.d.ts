@@ -15,6 +15,10 @@ declare module 'claude-code' {
       theme: string
       /** The bubble style (/chisme style), or auto for the theme's own. */
       style: string
+      /** The base colours are tuned for (/chisme base): auto, dark or light; seeded from the store. */
+      base: string
+      /** The base Claude Code's own theme gives, read at start and on a theme change. */
+      detectedBase: 'dark' | 'light'
       /** The typing bubble's design (/chisme writing), seeded from the store. */
       writing: string
       /** Characters of the reply written so far, while its text is held back. */

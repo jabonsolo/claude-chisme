@@ -1,23 +1,25 @@
 import { atom, read, update } from 'claude-code'
 import type { Register } from 'claude-code'
 
+import { detectBase, registerBase } from './base'
 import { registerChatCommand } from './chat-command'
 import { registerMessages } from './messages'
 import { readSettings } from './settings'
-import { STYLE_KEY, THEME_KEY, WRITING_KEY } from './state'
+import { BASE_KEY, STYLE_KEY, THEME_KEY, WRITING_KEY } from './state'
 import type { Context } from './state'
-import { AUTO_STYLE, DEFAULT_THEME, isStyle, isTheme } from './themes'
+import { AUTO_BASE, AUTO_STYLE, DEFAULT_THEME, isBaseChoice, isStyle, isTheme } from './themes'
 import { registerSystem } from './system'
 import { registerTools } from './tools'
 import { registerTyping } from './typing'
 import { DEFAULT_WRITING, isWritingDesign } from './writing-frames'
 
 // Shared state: the same plugin and key name the same value in every file.
+const baseChoice = atom({ plugin: 'chisme', key: 'base' } as const, AUTO_BASE)
 const bubbleStyle = atom({ plugin: 'chisme', key: 'style' } as const, AUTO_STYLE)
 const theme = atom({ plugin: 'chisme', key: 'theme' } as const, DEFAULT_THEME)
 const writing = atom({ plugin: 'chisme', key: 'writing' } as const, DEFAULT_WRITING as string)
 
-export { parseChat, pickStyle, pickTheme, pickWriting, styleList, themeList, writingList } from './chat-command'
+export { baseList, parseChat, pickBase, pickStyle, pickTheme, pickWriting, styleList, themeList, writingList } from './chat-command'
 export type { ChatCommand } from './chat-command'
 export { WRITING } from './typing'
 
@@ -28,8 +30,8 @@ export const register: Register = (on, options) => {
     context.loadedAt = await $.clock.now()
     await $.command.register({
       name: 'chisme',
-      description: 'Chat bubble view on or off, its theme, bubble style or typing design: /chisme [on|off|theme|style|writing]',
-      argumentHint: '[on|off|theme <name|next|random>|style <name|auto|next|random>|writing <name|next>]',
+      description: 'Chat bubble view on or off, its theme, bubble style or typing design: /chisme [on|off|theme|style|base|writing]',
+      argumentHint: '[on|off|theme <name|next|random>|style <name|auto|next|random>|base <auto|dark|light>|writing <name|next>]',
     })
 
     // The theme chosen in an earlier session; one set here already wins.
@@ -45,6 +47,14 @@ export const register: Register = (on, options) => {
       await update($, bubbleStyle, () => storedStyle)
     }
 
+    const storedBase = await $.store.get(BASE_KEY)
+
+    if (isBaseChoice(storedBase) && (await read($, baseChoice)) === AUTO_BASE) {
+      await update($, baseChoice, () => storedBase)
+    }
+
+    await detectBase($)
+
     const storedWriting = await $.store.get(WRITING_KEY)
 
     if (isWritingDesign(storedWriting) && (await read($, writing)) === DEFAULT_WRITING) {
@@ -59,5 +69,6 @@ export const register: Register = (on, options) => {
   registerTools(on, context)
   registerTyping(on, context)
   registerSystem(on, context)
+  registerBase(on)
   registerChatCommand(on, context)
 }
