@@ -21,6 +21,7 @@ import { drawsLinks, linkify, shortUrl, shownText } from './links'
 import { groupSummary, toolSummary } from './summary'
 import { callView, noticeParts, windowOf } from './window'
 import { diagramArt, diagramColours } from './diagrams'
+import { NICKNAMES, nicknameOf } from './nicknames'
 
 const USER = {
   plugin: 'chisme',
@@ -1939,4 +1940,16 @@ test('a refused session swap leaves the choices alone', async ($, on) => {
   expect(await $.session.load({})).toEqual({ skip: 'on hold' })
   expect((await runChat($, 'theme')).text).toMatch(/\*\*noir\*\* \(current\)/)
   expect((await runChat($, 'base')).text).toMatch(/\*\*auto\*\* \(current\)/)
+})
+
+test('a nickname is stable, gender-matched, and every one is reachable', () => {
+  expect(nicknameOf('toolu_01WRSiT2pSFngf4RZB7TFWSE')).toBe(nicknameOf('toolu_01WRSiT2pSFngf4RZB7TFWSE'))
+  expect(NICKNAMES).toHaveLength(180)
+  expect(NICKNAMES).toContain('Comadre Lupe')
+  expect(NICKNAMES).toContain('Don Chuy')
+  expect(NICKNAMES).not.toContain('Don Lupe')
+  expect(NICKNAMES).not.toContain('Tía Beto')
+  const seen = new Set(Array.from({ length: 5000 }, (_, i) => nicknameOf(`toolu_${i}`)))
+  expect(seen.size).toBe(180)
+  expect(NICKNAMES).toContain(nicknameOf(''))
 })
