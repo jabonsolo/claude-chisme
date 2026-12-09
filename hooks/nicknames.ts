@@ -1,8 +1,8 @@
 // Women's titles × names first, then men's, each title-major.
-const WOMEN_TITLES = ['Comadre', 'Tía', 'Doña', 'Madrina', 'Señora', 'Abuelita', 'Comadrita', 'Güera', 'Chata'] as const
-const WOMEN_NAMES = ['Lupe', 'Chela', 'Mari', 'Paty', 'Conchita', 'Chayo', 'Yola', 'Nena', 'Lucha', 'Meche'] as const
-const MEN_TITLES = ['Don', 'Compadre', 'Tío', 'Padrino', 'Señor', 'Abuelito', 'Compa', 'Güero', 'Chato'] as const
-const MEN_NAMES = ['Chuy', 'Beto', 'Nacho', 'Memo', 'Polo', 'Toño', 'Lalo', 'Gordo', 'Pepe', 'Tacho'] as const
+const WOMEN_TITLES = ['Tía', 'Comadre', 'Doña', 'Madrina', 'Prima', 'Seño'] as const
+const WOMEN_NAMES = ['Lupe', 'Chona', 'Chela', 'Toña', 'Licha', 'Meche', 'Conchita', 'Chayo', 'Lulú', 'Paty', 'Yoli', 'Rosi', 'Malena', 'Nena', 'Cata'] as const
+const MEN_TITLES = ['Tío', 'Compadre', 'Don', 'Padrino', 'Primo', 'Profe'] as const
+const MEN_NAMES = ['Beto', 'Memo', 'Chuy', 'Pancho', 'Nacho', 'Lalo', 'Paco', 'Toño', 'Goyo', 'Chema', 'Pepe', 'Rigo', 'Checo', 'Moncho', 'Tito'] as const
 
 const pairs = (titles: readonly string[], names: readonly string[]): string[] =>
   titles.flatMap((title) => names.map((name) => `${title} ${name}`))
