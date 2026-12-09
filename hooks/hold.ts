@@ -5,6 +5,8 @@
  * What follows a text piece (its block's end, the next block's start) waits
  * with it, in order, until a chunk of another kind (a tool call, thinking, the
  * stop) or the stream's end lets them all through. Other chunks pass at once.
+ * A stream cut off by an error (an interrupt, a failed request) lets what it
+ * held through first, so the transcript keeps the partial text, then rethrows.
  * Returns what the stream returned.
  */
 export async function* holdText<C extends { kind: string }, R>(
@@ -13,10 +15,17 @@ export async function* holdText<C extends { kind: string }, R>(
   const held: C[] = []
 
   for (;;) {
-    const step = await stream.next()
+    let step: IteratorResult<C, R>
+
+    try {
+      step = await stream.next()
+    } catch (error) {
+      yield* held.splice(0)
+      throw error
+    }
 
     if (step.done === true) {
-      yield* held
+      yield* held.splice(0)
 
       return step.value
     }
@@ -32,3 +41,7 @@ export async function* holdText<C extends { kind: string }, R>(
     yield chunk
   }
 }
+
+/** Whether a reply's text may be held: every surface drawing the session is a terminal. */
+export const holdsText = (surfaces: readonly string[]): boolean =>
+  surfaces.length > 0 && surfaces.every(surface => surface === 'terminal')

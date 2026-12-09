@@ -8,7 +8,7 @@ import { DEFAULTS, readSettings } from './settings'
 import { STYLE_NAMES, THEME_NAMES, isTheme, nextTheme, randomTheme, resolveLook, themeStyle } from './themes'
 import { parseChat, pickStyle, pickTheme, styleList, themeList } from './register'
 import { logName } from './bubbles'
-import { holdText } from './hold'
+import { holdText, holdsText } from './hold'
 import { FRAME_MS, mergeRuns, nextWriting, writingFrame } from './writing-frames'
 import type { WritingDesign } from './writing-frames'
 import { measureText, splitSegments } from './segments'
@@ -763,7 +763,7 @@ test('bare URLs become links to themselves, cut to fit; code and links stay', ()
   expect(linkify('run `curl https://x.io/a`', 40)).toBe('run `curl https://x.io/a`')
   expect(linkify('(https://x.io/a_(b))', 40)).toBe('([https://x.io/a_(b)](https://x.io/a_(b)))')
 
-  const mr = 'https://gitlab.com/eyeo/network-filtering/minc/-/merge_requests/760'
+  const mr = 'https://gitlab.com/acme/widgets/-/merge_requests/760'
   expect(linkify(mr, 30)).toBe(`[gitlab.com/…merge_requests/760](${mr})`)
   expect(shortUrl(mr, 30)).toHaveLength(30)
   expect(shortUrl('https://short.io/x', 30)).toBe('https://short.io/x')
@@ -789,11 +789,11 @@ test('a URL over 60 characters is cut even where it fits', async ($, on) => {
 
 test('a reply with a long URL links it under a cut label', async ($, on) => {
   engineDraws(on)
-  const url = `https://gitlab.com/eyeo/x/-/merge_requests/1?${'q'.repeat(150)}`
+  const url = `https://gitlab.com/acme/x/-/merge_requests/1?${'q'.repeat(150)}`
   const ui = await $.ui.mount({ ...ASSISTANT, props: { text: `See ${url}`, isFirstOfReply: true } })
   const text = String((await ui.find({ type: 'Markdown' }))?.props.text)
 
-  expect(text).toMatch(/^See \[gitlab\.com\/…q+\]\(https:\/\/gitlab\.com\/eyeo\/x\/-\/merge_requests\/1\?q+\)$/)
+  expect(text).toMatch(/^See \[gitlab\.com\/…q+\]\(https:\/\/gitlab\.com\/acme\/x\/-\/merge_requests\/1\?q+\)$/)
   expect(text.indexOf('](')).toBeLessThan(100)
   await ui.unmount()
 })
@@ -1107,6 +1107,7 @@ test('reply text is held back until its block is over', async () => {
 })
 
 test('turn.step passes every chunk and the result on', async ($, on) => {
+  drawsOn(on)
   const RESULT = {
     turnId: 't', index: 0, answer: 'Hello', toolUses: [], stopReason: 'end_turn', usage: null,
   } as const
@@ -1134,8 +1135,13 @@ test('turn.step passes every chunk and the result on', async ($, on) => {
   expect(step.value).toEqual(RESULT)
 })
 
+// The surfaces the session draws on: a terminal alone unless a test says otherwise.
+const drawsOn = (on: Parameters<TestBody>[1], surfaces: readonly ('terminal' | 'desktop' | 'mobile')[] = ['terminal']) =>
+  on('session.surfaces', () => ({ value: surfaces }))
+
 test('while Claude writes, an animated typing bubble stands in for the spinner', async ($, on) => {
   engineDraws(on)
+  drawsOn(on)
   const RESPONDING = { ...SPINNER, viewport: { columns: 100, rows: 40 }, props: { ...SPINNER.props, mode: 'responding' } } as const
   const ui = await $.ui.mount(RESPONDING)
 
@@ -1154,6 +1160,7 @@ test('while Claude writes, an animated typing bubble stands in for the spinner',
 })
 
 test('/chat writing picks a design; plain keeps the engine line', async ($, on) => {
+  drawsOn(on)
   on('ui.render', ($, e) => {
     const { Text } = $.ui.resolve(e)
     const props = e.props as { message: string | null }
@@ -1198,4 +1205,43 @@ test('typing designs draw their frames', () => {
     { text: 'ab', tone: 'dim' },
     { text: 'c', tone: 'bright' },
   ])
+})
+
+test('a cut-off stream lets its held text through before the error', async () => {
+  async function* source() {
+    yield { kind: 'text', id: 't1' }
+    yield { kind: 'text', id: 't2' }
+    throw new Error('interrupted')
+  }
+  const shown: string[] = []
+  const held = holdText(source())
+
+  await expect((async () => {
+    for (let step = await held.next(); step.done !== true; step = await held.next()) {
+      shown.push(step.value.id)
+    }
+  })()).rejects.toThrow('interrupted')
+  expect(shown).toEqual(['t1', 't2'])
+})
+
+test('reply text is held only where every surface is a terminal', () => {
+  expect(holdsText(['terminal'])).toBe(true)
+  expect(holdsText(['terminal', 'mobile'])).toBe(false)
+  expect(holdsText(['desktop'])).toBe(false)
+  expect(holdsText([])).toBe(false)
+})
+
+test('with an app attached the spinner keeps its words, no typing bubble', async ($, on) => {
+  on('ui.render', ($, e) => {
+    const { Text } = $.ui.resolve(e)
+    const props = e.props as { message: string | null }
+
+    return <Text>{props.message ?? 'engine'}</Text>
+  })
+  drawsOn(on, ['terminal', 'mobile'])
+
+  const ui = await $.ui.mount({ ...SPINNER, viewport: { columns: 100, rows: 40 }, props: { ...SPINNER.props, mode: 'responding' } })
+  expect(await ui.find({ type: 'Client' })).toBeFalsy()
+  expect(await ui.find({ type: 'Text', text: /Claude is typing/ })).toBeTruthy()
+  await ui.unmount()
 })
