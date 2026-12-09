@@ -36,8 +36,9 @@ ctrl+o (the full transcript) always shows Claude Code's own rows, unchanged. The
 
 ## Command
 
-- `/chisme`: toggle the chat view.
-- `/chisme on`, `/chisme off`: set it.
+- `/chisme`: open the settings pane, docked beside the transcript. One row per choice: **Chat** (on or off), **Theme**, **Style**, **Base** and **Typing**, each `‹ value ›`, `auto` shown with what it resolved to. Below the rows, a sample prompt and reply are drawn with the real bubbles in the look you have picked. ↑ ↓ move the highlight, ← → (or Enter, space) change the value and wrap round, Esc or `q` close. A click on a row highlights it, on `‹` or `›` changes its value, on the last line closes the pane. A change applies at once, the same as the matching subcommand below, and is kept across sessions.
+- `/chisme help`: print the usage.
+- `/chisme on`, `/chisme off`, `/chisme toggle`: set the chat view, or flip it.
 - `/chisme theme`: list the themes, the current one marked.
 - `/chisme theme <name>`: switch to a theme; `next` cycles, `random` picks another.
 - `/chisme style`: list the bubble styles, the current one marked.
@@ -141,7 +142,8 @@ claude plugin test .
 - `hooks/messages.tsx`: your prompts, Claude's replies, notices, command output and turn times.
 - `hooks/tools.tsx`: tool calls, their results and runs of them.
 - `hooks/typing.tsx`: the held reply text, the typing bubble and the spinner's words.
-- `hooks/chisme-command.ts`: `/chisme` and its subcommands.
+- `hooks/chat-command.ts`: `/chisme` and its subcommands, and `applyChoice`, the one path a subcommand and the pane both set a choice through.
+- `hooks/pane.tsx`: the settings pane, its rows, keys and sample.
 - `hooks/system.tsx`: the logo card, the question bubble, the background hint and status pills.
 - `hooks/origins.ts`: where a user-role message came from, and so where it is drawn.
 - `hooks/rows.tsx`: shared row pieces (notification bars, folds, output windows, reply text).
@@ -159,7 +161,7 @@ claude plugin test .
 - `hooks/links.ts`: turns bare URLs into links and cuts long ones to fit.
 - `hooks/window.ts`: the text and paging of a call's output window.
 - `hooks/stamps.ts`: turn times kept per reply and matched to the end-of-turn line.
-- `types/index.d.ts`: the `$.state` contract (the `/chisme` on/off flag, the theme, bubble style, base and typing design, the turn times, the opened folds, where each output window is paged to, how much of a reply is written, and the prompts that came from your phone).
+- `types/index.d.ts`: the `$.state` contract (the `/chisme` on/off flag, the theme, bubble style, base and typing design, the turn times, the settings pane's highlighted row, the opened folds, where each output window is paged to, how much of a reply is written, and the prompts that came from your phone).
 - `.claude-plugin/types/` is written by Claude Code on each load and is not tracked.
 
 A file that reads or writes shared state declares the atoms it uses itself (the same plugin and key name the same value), and a helper that takes `$` from another file is a function declaration: Claude Code's load-time scan follows `$` and state only that way.

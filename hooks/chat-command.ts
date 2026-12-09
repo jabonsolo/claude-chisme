@@ -1,7 +1,9 @@
 import { atom, read, update } from 'claude-code'
+import type { EngineInterface } from 'claude-code'
 
 import { BASE_KEY, lookOf, STYLE_KEY, THEME_KEY, WRITING_KEY } from './state'
 import type { Context, On } from './state'
+import type { Settings } from './settings'
 import {
   AUTO_BASE,
   AUTO_STYLE,
@@ -33,8 +35,12 @@ const isOff = atom({ plugin: 'chisme', key: 'isOff' } as const, false)
 const theme = atom({ plugin: 'chisme', key: 'theme' } as const, DEFAULT_THEME)
 const writing = atom({ plugin: 'chisme', key: 'writing' } as const, DEFAULT_WRITING as string)
 
+export const PANE_ID = 'chisme'
+
 const USAGE = [
-  'Usage: /chisme [on|off]. With no argument it toggles the chat view.',
+  'Usage: /chisme. With no argument it opens the settings pane.',
+  '       /chisme on|off|toggle. Sets or toggles the chat view.',
+  '       /chisme help. Prints this usage.',
   '       /chisme theme [<name>|next|random]. With no name it lists the themes.',
   '       /chisme style [<name>|auto|next|random]. With no name it lists the bubble styles.',
   '       /chisme base [auto|dark|light]. With no name it shows the base and what auto resolved to.',
@@ -43,6 +49,7 @@ const USAGE = [
 
 /** What `/chisme <args>` asks for. */
 export type ChatCommand =
+  | { kind: 'pane' }
   | { kind: 'toggle'; isOff: boolean | null }
   | { kind: 'themes' }
   | { kind: 'theme'; name: string }
@@ -57,8 +64,16 @@ export type ChatCommand =
 export const parseChat = (args: string): ChatCommand => {
   const [word = '', name, ...rest] = args.trim().toLowerCase().split(/\s+/)
 
-  if (word === '' || word === 'on' || word === 'off') {
-    return { kind: 'toggle', isOff: word === '' ? null : word === 'off' }
+  if (word === '') {
+    return { kind: 'pane' }
+  }
+
+  if (word === 'toggle') {
+    return { kind: 'toggle', isOff: null }
+  }
+
+  if (word === 'on' || word === 'off') {
+    return { kind: 'toggle', isOff: word === 'off' }
   }
 
   if ((word === 'theme' || word === 'themes') && rest.length === 0) {
@@ -172,10 +187,123 @@ export const pickTheme = (word: string, current: string, roll: number): string |
   return isTheme(word) ? word : null
 }
 
-/** `/chisme` and its subcommands: the view on or off, the theme, bubble style and typing design. */
+/** What a choice made with applyChoice comes to: whether it took, and the line to print. */
+export type ChoiceResult = { isApplied: boolean; text: string }
+
+/** The things /chisme sets, by the subcommand that sets them (`power` is on/off/toggle). */
+export type ChoiceKind = 'theme' | 'style' | 'base' | 'writing' | 'power'
+
+/**
+ * Sets one choice the way its /chisme subcommand does: the same state write,
+ * the same store write. `word` is what follows the subcommand; `roll` in [0, 1)
+ * picks for `random`. An unknown word changes nothing and says what is valid.
+ */
+export async function applyChoice(
+  $: EngineInterface,
+  settings: Settings,
+  kind: ChoiceKind,
+  word: string,
+  roll: number,
+): Promise<ChoiceResult> {
+  if (kind === 'power') {
+    const wasOff = await read($, isOff)
+    const willBeOff = word === 'toggle' ? !wasOff : word === 'off'
+    await update($, isOff, () => willBeOff)
+
+    return { isApplied: true, text: willBeOff ? 'Chat view off.' : 'Chat view on.' }
+  }
+
+  if (kind === 'theme') {
+    const current = await read($, theme)
+    const chosen = pickTheme(word, current, roll)
+
+    if (chosen === null) {
+      return { isApplied: false, text: `No theme "${word}".\n\n${themeList(current)}` }
+    }
+
+    await update($, theme, () => chosen)
+    await $.store.set(THEME_KEY, chosen)
+    const look = await lookOf($, settings)
+
+    return { isApplied: true, text: `Theme: ${chosen}. ${themeBlurb(chosen)}; ${look.style} bubbles.` }
+  }
+
+  if (kind === 'base') {
+    const current = await read($, baseChoice)
+    const chosen = pickBase(word)
+
+    if (chosen === null) {
+      return { isApplied: false, text: `No base "${word}".\n\n${baseList(current, await read($, detectedBase))}` }
+    }
+
+    await update($, baseChoice, () => chosen)
+    await $.store.set(BASE_KEY, chosen)
+    const base = resolveBase(chosen, await read($, detectedBase))
+
+    return {
+      isApplied: true,
+      text:
+        chosen === AUTO_BASE
+          ? `Base: auto, ${base} (Claude Code's theme).`
+          : `Base: ${chosen}. Colours for a ${chosen} terminal.`,
+    }
+  }
+
+  if (kind === 'writing') {
+    const current = await read($, writing)
+    const chosen = pickWriting(word, current)
+
+    if (chosen === null) {
+      return { isApplied: false, text: `No typing bubble design "${word}".\n\n${writingList(current)}` }
+    }
+
+    await update($, writing, () => chosen)
+    await $.store.set(WRITING_KEY, chosen)
+
+    return { isApplied: true, text: `Typing bubble: ${chosen}. ${writingBlurb(chosen)}.` }
+  }
+
+  const current = await read($, bubbleStyle)
+  const chosen = pickStyle(word, current, roll)
+
+  if (chosen === null) {
+    return { isApplied: false, text: `No bubble style "${word}".\n\n${styleList(current, await read($, theme))}` }
+  }
+
+  await update($, bubbleStyle, () => chosen)
+  await $.store.set(STYLE_KEY, chosen)
+  const look = await lookOf($, settings)
+
+  return {
+    isApplied: true,
+    text:
+      chosen === AUTO_STYLE
+        ? `Bubble style: auto, ${look.style} for ${look.theme}.`
+        : `Bubble style: ${chosen}. ${styleBlurb(chosen)}.`,
+  }
+}
+
+/** `/chisme` and its subcommands: the settings pane, the view on or off, the theme, bubble style, base and typing design. */
 export function registerChatCommand(on: On, { settings }: Context) {
   on('command.run', { command: 'chisme' }, async ($, e) => {
     const wanted = parseChat(e.args)
+
+    if (wanted.kind === 'pane') {
+      const opened = await $.ui.open({
+        id: PANE_ID,
+        title: 'chisme',
+        focus: true,
+        closeOnEscape: true,
+        columns: 44,
+        rows: 18,
+      })
+
+      return {
+        text: opened.isPlaced
+          ? 'chisme settings opened: ↑↓ move, ←→ change, esc or q close.'
+          : `The settings pane could not open (${opened.reason}). /chisme help lists the subcommands.`,
+      }
+    }
 
     if (wanted.kind === 'usage') {
       return { text: USAGE }
@@ -183,21 +311,6 @@ export function registerChatCommand(on: On, { settings }: Context) {
 
     if (wanted.kind === 'themes') {
       return { text: themeList(await read($, theme)) }
-    }
-
-    if (wanted.kind === 'theme') {
-      const current = await read($, theme)
-      const chosen = pickTheme(wanted.name, current, Math.random())
-
-      if (chosen === null) {
-        return { text: `No theme "${wanted.name}".\n\n${themeList(current)}` }
-      }
-
-      await update($, theme, () => chosen)
-      await $.store.set(THEME_KEY, chosen)
-      const look = await lookOf($, settings)
-
-      return { text: `Theme: ${chosen}. ${themeBlurb(chosen)}; ${look.style} bubbles.` }
     }
 
     if (wanted.kind === 'styles') {
@@ -208,68 +321,14 @@ export function registerChatCommand(on: On, { settings }: Context) {
       return { text: baseList(await read($, baseChoice), await read($, detectedBase)) }
     }
 
-    if (wanted.kind === 'base') {
-      const current = await read($, baseChoice)
-      const chosen = pickBase(wanted.name)
-
-      if (chosen === null) {
-        return { text: `No base "${wanted.name}".\n\n${baseList(current, await read($, detectedBase))}` }
-      }
-
-      await update($, baseChoice, () => chosen)
-      await $.store.set(BASE_KEY, chosen)
-      const base = resolveBase(chosen, await read($, detectedBase))
-
-      return {
-        text:
-          chosen === AUTO_BASE
-            ? `Base: auto, ${base} (Claude Code's theme).`
-            : `Base: ${chosen}. Colours for a ${chosen} terminal.`,
-      }
-    }
-
     if (wanted.kind === 'writings') {
       return { text: writingList(await read($, writing)) }
     }
 
-    if (wanted.kind === 'writing') {
-      const current = await read($, writing)
-      const chosen = pickWriting(wanted.name, current)
-
-      if (chosen === null) {
-        return { text: `No typing bubble design "${wanted.name}".\n\n${writingList(current)}` }
-      }
-
-      await update($, writing, () => chosen)
-      await $.store.set(WRITING_KEY, chosen)
-
-      return { text: `Typing bubble: ${chosen}. ${writingBlurb(chosen)}.` }
+    if (wanted.kind === 'toggle') {
+      return { text: (await applyChoice($, settings, 'power', wanted.isOff === null ? 'toggle' : wanted.isOff ? 'off' : 'on', 0)).text }
     }
 
-    if (wanted.kind === 'style') {
-      const current = await read($, bubbleStyle)
-      const chosen = pickStyle(wanted.name, current, Math.random())
-
-      if (chosen === null) {
-        return { text: `No bubble style "${wanted.name}".\n\n${styleList(current, await read($, theme))}` }
-      }
-
-      await update($, bubbleStyle, () => chosen)
-      await $.store.set(STYLE_KEY, chosen)
-      const look = await lookOf($, settings)
-
-      return {
-        text:
-          chosen === AUTO_STYLE
-            ? `Bubble style: auto, ${look.style} for ${look.theme}.`
-            : `Bubble style: ${chosen}. ${styleBlurb(chosen)}.`,
-      }
-    }
-
-    const wasOff = await read($, isOff)
-    const willBeOff = wanted.isOff ?? !wasOff
-    await update($, isOff, () => willBeOff)
-
-    return { text: willBeOff ? 'Chat view off.' : 'Chat view on.' }
+    return { text: (await applyChoice($, settings, wanted.kind, wanted.name, Math.random())).text }
   })
 }

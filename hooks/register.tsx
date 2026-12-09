@@ -4,6 +4,7 @@ import type { Register } from 'claude-code'
 import { detectBase, registerBase } from './base'
 import { registerChatCommand } from './chat-command'
 import { registerMessages } from './messages'
+import { registerPane } from './pane'
 import { readSettings } from './settings'
 import { BASE_KEY, STYLE_KEY, THEME_KEY, WRITING_KEY } from './state'
 import type { Context } from './state'
@@ -30,8 +31,8 @@ export const register: Register = (on, options) => {
     context.loadedAt = await $.clock.now()
     await $.command.register({
       name: 'chisme',
-      description: 'Chat bubble view on or off, its theme, bubble style or typing design: /chisme [on|off|theme|style|base|writing]',
-      argumentHint: '[on|off|theme <name|next|random>|style <name|auto|next|random>|base <auto|dark|light>|writing <name|next>]',
+      description: 'Chat bubble settings: /chisme opens a pane for the theme, bubble style, base and typing design; /chisme help lists the subcommands',
+      argumentHint: '[help|on|off|toggle|theme <name|next|random>|style <name|auto|next|random>|base <auto|dark|light>|writing <name|next>]',
     })
 
     // The theme chosen in an earlier session; one set here already wins.
@@ -71,4 +72,5 @@ export const register: Register = (on, options) => {
   registerSystem(on, context)
   registerBase(on)
   registerChatCommand(on, context)
+  registerPane(on, context)
 }

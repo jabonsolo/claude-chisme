@@ -8,6 +8,7 @@ import { DEFAULTS, readSettings } from './settings'
 import { STYLE_NAMES, THEME_NAMES, baseOfTheme, isTheme, resolveBase, nextTheme, randomTheme, resolveLook, themeStyle } from './themes'
 import { baseList, parseChat, pickBase, pickStyle, pickTheme, styleList, themeList } from './register'
 import { logName } from './bubbles'
+import { paneAction } from './pane'
 import { holdText, holdsText } from './hold'
 import { FRAME_MS, mergeRuns, nextWriting, writingFrame } from './writing-frames'
 import type { WritingDesign } from './writing-frames'
@@ -402,7 +403,7 @@ test('/chisme turns the bubbles off', async ($, on) => {
 
   const result = await $.command.run({
     command: 'chisme',
-    args: '',
+    args: 'off',
     origin: { kind: 'composer' },
     presentation: { isFullscreen: false, columns: 100 },
   })
@@ -835,7 +836,9 @@ test('a subagent hand-back draws nothing', async ($, on) => {
 })
 
 test('/chisme parses toggles, theme lists and theme picks', () => {
-  expect(parseChat('')).toEqual({ kind: 'toggle', isOff: null })
+  expect(parseChat('')).toEqual({ kind: 'pane' })
+  expect(parseChat('toggle')).toEqual({ kind: 'toggle', isOff: null })
+  expect(parseChat('help')).toEqual({ kind: 'usage' })
   expect(parseChat(' OFF ')).toEqual({ kind: 'toggle', isOff: true })
   expect(parseChat('theme')).toEqual({ kind: 'themes' })
   expect(parseChat('themes')).toEqual({ kind: 'themes' })
@@ -1639,4 +1642,155 @@ test('contrast: every theme, dark and light, reads on its own fills and the term
     }
   }
   expect(misses).toEqual([])
+})
+
+const PANE = {
+  plugin: 'chisme',
+  component: 'Pane',
+  requestId: 'chisme',
+  surface: 'terminal',
+  props: {
+    title: 'chisme',
+    isFocused: true,
+    bodyColumns: 44,
+    placement: 'dock',
+    scroll: { offset: 0, bodyRows: 20 },
+    view: {},
+  },
+} as const
+
+// The surface raises the pane's keys, which a test cannot play: the pane's Buttons share their path.
+const paneSetup = (on: Parameters<TestBody>[1]) => {
+  engineDraws(on)
+  const writes: [string, unknown][] = []
+  const closed: string[] = []
+  const kept = new Map<string, unknown>()
+  on('store.get', (_, e) => ({ value: kept.get(e.key) }))
+  on('store.set', (_, e) => {
+    writes.push([e.key, e.value])
+    kept.set(e.key, e.value)
+
+    return { value: undefined }
+  })
+  on('command.register', () => ({ value: { command: 'chisme' } }))
+  on('ui.toast', () => ({ value: undefined }))
+  on('ui.close', (_, e) => {
+    closed.push(e.id)
+
+    return { value: undefined }
+  })
+
+  return { writes, closed }
+}
+
+test('bare /chisme opens the settings pane, /chisme help prints the usage', async ($, on) => {
+  const opened: unknown[] = []
+  on('command.register', () => ({ value: { command: 'chisme' } }))
+  on('ui.open', (_, e) => {
+    opened.push(e)
+
+    return { value: { isPlaced: true } }
+  })
+
+  const result = await runChat($, '')
+  expect(result.text).toMatch(/settings opened/)
+  expect(opened).toMatchObject([{ id: 'chisme', focus: true, closeOnEscape: true }])
+  expect((await runChat($, 'help')).text).toMatch(/^Usage: \/chisme\. With no argument it opens the settings pane/)
+  expect(opened).toHaveLength(1)
+})
+
+test('the pane lists every choice with auto resolved, and a sample', async ($, on) => {
+  paneSetup(on)
+  const ui = await $.ui.mount(PANE)
+
+  expect(await ui.find({ type: 'Text', text: /^ classic $/ })).toBeTruthy()
+  expect(await ui.find({ type: 'Text', text: /^ auto \(card\) $/ })).toBeTruthy()
+  expect(await ui.find({ type: 'Text', text: /^ auto \(dark\) $/ })).toBeTruthy()
+  expect(await ui.find({ type: 'Text', text: /^ dots $/ })).toBeTruthy()
+  expect(await ui.find({ type: 'Text', text: /^ on $/ })).toBeTruthy()
+  expect(await ui.find({ type: 'Text', text: /^◉ You $/ })).toBeTruthy()
+  expect(await ui.find({ type: 'Text', text: /^✻ Claude $/ })).toBeTruthy()
+  await ui.unmount()
+})
+
+test('a click moves to Theme and ›, writing the value /chisme theme writes', async ($, on) => {
+  const pane = paneSetup(on)
+  const ui = await $.ui.mount(PANE)
+
+  const second = THEME_NAMES[1] ?? ''
+  await ui.press({ key: 'row-theme' })
+  await ui.press({ key: 'next-theme' })
+  expect(pane.writes).toEqual([['theme', second]])
+  expect(await ui.find({ type: 'Text', text: new RegExp(`^ ${second} $`) })).toBeTruthy()
+
+  // The subcommand writes the same store value.
+  await runChat($, 'theme classic')
+  await runChat($, `theme ${second}`)
+  expect(pane.writes).toEqual([['theme', second], ['theme', 'classic'], ['theme', second]])
+  await ui.unmount()
+})
+
+test('cycling wraps both ways', async ($, on) => {
+  const pane = paneSetup(on)
+  const ui = await $.ui.mount(PANE)
+
+  await ui.press({ key: 'prev-theme' })
+  expect(pane.writes.at(-1)).toEqual(['theme', THEME_NAMES[THEME_NAMES.length - 1]])
+  await ui.press({ key: 'next-theme' })
+  expect(pane.writes.at(-1)).toEqual(['theme', THEME_NAMES[0]])
+  await ui.press({ key: 'prev-writing' })
+  expect(pane.writes.at(-1)).toEqual(['writing', 'plain'])
+  await ui.press({ key: 'next-writing' })
+  expect(pane.writes.at(-1)).toEqual(['writing', 'dots'])
+  await ui.unmount()
+})
+
+test('chat on or off, style and base change from the pane', async ($, on) => {
+  const pane = paneSetup(on)
+  const ui = await $.ui.mount(PANE)
+
+  await ui.press({ key: 'next-power' })
+  expect(await ui.find({ type: 'Text', text: /^ off $/ })).toBeTruthy()
+  await ui.press({ key: 'next-style' })
+  expect(pane.writes.at(-1)).toEqual(['style', STYLE_NAMES[0]])
+  await ui.press({ key: 'next-base' })
+  expect(pane.writes.at(-1)).toEqual(['base', 'dark'])
+  await ui.unmount()
+})
+
+test('the pane keys map to moves, changes and close', () => {
+  expect(paneAction('up')).toEqual({ kind: 'move', delta: -1 })
+  expect(paneAction('down')).toEqual({ kind: 'move', delta: 1 })
+  expect(paneAction('left')).toEqual({ kind: 'change', delta: -1 })
+  for (const key of ['right', 'return', 'space', ' ']) {
+    expect(paneAction(key)).toEqual({ kind: 'change', delta: 1 })
+  }
+  expect(paneAction('escape')).toEqual({ kind: 'close' })
+  expect(paneAction('q')).toEqual({ kind: 'close' })
+  expect(paneAction('x')).toBeNull()
+})
+
+test('the close hint closes the pane', async ($, on) => {
+  const pane = paneSetup(on)
+  const ui = await $.ui.mount(PANE)
+
+  await ui.press({ key: 'close' })
+  expect(pane.closed).toEqual(['chisme'])
+  await ui.unmount()
+})
+
+test('the pane sample is drawn in the selected theme\'s colours', async ($, on) => {
+  paneSetup(on)
+  const ui = await $.ui.mount(PANE)
+
+  for (let step = 0; step < THEME_NAMES.indexOf('phosphor'); step += 1) {
+    await ui.press({ key: 'next-theme' })
+  }
+  await ui.press({ key: 'next-style' })
+  const boxes = await ui.findAll({ type: 'Box' })
+  // phosphor in the card style: its border colour and its name and avatar.
+  expect(boxes.some(box => box.props.borderStyle === 'single' && box.props.borderColor === '#7dff9a')).toBe(true)
+  expect(await ui.find({ type: 'Text', text: /^> you@tty $/ })).toBeTruthy()
+  expect(await ui.find({ type: 'Text', text: /^\$ claude@tty $/ })).toBeTruthy()
+  await ui.unmount()
 })
