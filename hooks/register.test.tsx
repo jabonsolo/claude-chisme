@@ -12,6 +12,7 @@ import { holdText, holdsText } from './hold'
 import { FRAME_MS, mergeRuns, nextWriting, writingFrame } from './writing-frames'
 import type { WritingDesign } from './writing-frames'
 import { measureText, splitSegments } from './segments'
+import { originView, viaLabel } from './origins'
 import { layoutTable } from './tables'
 import { addStamp, isStamped, stampLabel } from './stamps'
 import { drawsLinks, linkify, shortUrl, shownText } from './links'
@@ -1311,5 +1312,41 @@ test('a reply table stays inside its bubble', async ($, on) => {
 
   expect(tableRows.length).toBeGreaterThan(4)
   expect(Math.max(...tableRows.map(text => Array.from(text).length))).toBeLessThanOrEqual(90 - 2 - 4)
+  await ui.unmount()
+})
+
+test('each message source finds its place', () => {
+  expect(originView({ kind: 'composer' }, undefined)).toEqual({ place: 'own', via: null })
+  expect(originView({ kind: 'bridge' }, undefined)).toEqual({ place: 'own', via: 'remote' })
+  expect(originView({ kind: 'slack-ping' }, undefined)).toEqual({ place: 'own', via: 'Slack' })
+  expect(originView({ kind: 'plugin', name: 'notes', asUser: true }, undefined)).toEqual({ place: 'own', via: 'notes' })
+  expect(originView({ kind: 'plugin', name: 'notes' }, undefined)).toEqual({ place: 'other', name: 'notes', via: 'plugin' })
+  expect(originView({ kind: 'scheduled-trigger' }, undefined)).toEqual({ place: 'notice', prefix: '↻ scheduled' })
+  expect(originView({ kind: 'channel', server: 'slack' }, { name: 'Dana' })).toEqual({ place: 'other', name: 'Dana', via: 'slack' })
+  expect(originView({ kind: 'channel', server: 'slack' }, undefined)).toEqual({ place: 'other', name: 'slack', via: null })
+  expect(originView({ kind: 'coordinator' }, undefined)).toEqual({ place: 'other', name: 'coordinator', via: null })
+  expect(originView({ kind: 'peer-send-message' }, { name: 'api-work' })).toEqual({ place: 'other', name: 'api-work', via: 'session' })
+  expect(originView({ kind: 'peer' }, undefined)).toEqual({ place: 'hidden' })
+  expect(originView({ kind: 'unclassified' }, undefined)).toEqual({ place: 'engine' })
+  expect(viaLabel('You', 'remote')).toBe('You · remote')
+})
+
+test('a message from your phone is your bubble, marked remote', async ($, on) => {
+  engineDraws(on)
+  const ui = await $.ui.mount({ ...USER, props: { ...USER.props, origin: { kind: 'bridge' } } })
+
+  expect(await ui.find({ type: 'Text', text: /You · remote $/ })).toBeTruthy()
+  await ui.unmount()
+})
+
+test('a scheduled prompt draws as a notification', async ($, on) => {
+  engineDraws(on)
+  const ui = await $.ui.mount({
+    ...USER,
+    props: { ...USER.props, text: 'check the deploy\nmore', origin: { kind: 'scheduled-trigger' } },
+  })
+
+  expect(await ui.find({ type: 'Text', text: /↻ scheduled/ })).toBeTruthy()
+  expect(await ui.find({ type: 'Text', text: / · check the deploy$/ })).toBeTruthy()
   await ui.unmount()
 })

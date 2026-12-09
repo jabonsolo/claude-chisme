@@ -9,6 +9,7 @@ import { measureText, splitSegments } from './segments'
 import { addStamp, isStamped, stampLabel } from './stamps'
 import { lookOf } from './state'
 import type { Context, On } from './state'
+import { originView, viaLabel } from './origins'
 import { noticeParts } from './window'
 
 // Shared state: the same plugin and key name the same value in every file.
@@ -43,27 +44,17 @@ export function registerMessages(on: On, context: Context) {
     return next(e)
   })
 
-  // The main reply's text reaches the transcript a whole block at a time, so
-
   on(
     'ui.render',
     { component: 'UserMessage', surface: 'terminal' },
     async ($, e, next) => {
-      const kind = e.props.origin.kind
-      const from = e.props.from
-      const isOwnPrompt = kind === 'composer'
-      const isNotice = kind === 'task-notification'
+      const view = originView(e.props.origin, e.props.from)
 
-      if ((!isOwnPrompt && !isNotice && from === undefined) || e.props.isExpanded) {
+      if (view.place === 'engine' || e.props.isExpanded || (await read($, isOff))) {
         return next(e)
       }
 
-      if (await read($, isOff)) {
-        return next(e)
-      }
-
-      // A subagent's hand-back is Claude's own bookkeeping, not the conversation.
-      if (kind === 'peer') {
+      if (view.place === 'hidden') {
         const { Box } = $.ui.resolve(e)
 
         return <Box />
@@ -73,11 +64,22 @@ export function registerMessages(on: On, context: Context) {
       const look = await lookOf($, settings)
       const chatWidth = chatColumns(e.viewport?.columns, look.maxWidth)
 
-      if (isNotice) {
+      if (view.place === 'notice') {
         const headline = e.props.text.trim().split('\n')[0] ?? ''
 
         if (headline === '') {
           return next(e)
+        }
+
+        if (view.prefix !== null) {
+          const line = (
+            <table.Text wrap="truncate-end">
+              {view.prefix}
+              <table.Text dimColor> · {headline}</table.Text>
+            </table.Text>
+          )
+
+          return notification(table, line, look.noticeColor)
         }
 
         const { head, tail, isFailure } = noticeParts(headline)
@@ -95,9 +97,10 @@ export function registerMessages(on: On, context: Context) {
         return notification(table, line, look.noticeColor)
       }
 
-      const speaker = isOwnPrompt ? look.user : look.agent
-      const label = isOwnPrompt ? look.labels.user : (from?.name ?? look.labels.agent)
-      const side = isOwnPrompt ? look.userSide : 'left'
+      const isOwn = view.place === 'own'
+      const speaker = isOwn ? look.user : look.agent
+      const label = isOwn ? viaLabel(look.labels.user, view.via) : viaLabel(view.name, view.via)
+      const side = isOwn ? look.userSide : 'left'
       const folded = foldText(e.props.text, look.foldLines)
       const width = bubbleWidth(folded.text, label, chatWidth, USER_SHARE)
       const body = [
