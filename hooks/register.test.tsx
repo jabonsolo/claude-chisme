@@ -21,7 +21,7 @@ import { drawsLinks, linkify, shortUrl, shownText } from './links'
 import { groupSummary, toolSummary } from './summary'
 import { callView, noticeParts, windowOf } from './window'
 import { diagramArt, diagramColours } from './diagrams'
-import { NICKNAMES, nicknameOf } from './nicknames'
+import { NICKNAMES, nicknameOf, subagentHead } from './nicknames'
 
 const USER = {
   plugin: 'chisme',
@@ -98,6 +98,58 @@ test('a task notification draws as a notification on the left', async ($, on) =>
   expect(boxes.some(box => box.props.backgroundColor === '#7a8494')).toBe(true)
   expect(await ui.find({ type: 'Text', text: /engine/ })).toBeFalsy()
   await ui.unmount()
+})
+
+const noticeProps = (text: string, task: { id?: string; toolUseId?: string; status?: 'completed' | 'failed' }) => ({
+  ...USER,
+  props: { ...USER.props, text, origin: { kind: 'task-notification' as const }, task },
+})
+
+test('a subagent finish notice names its nickname', async ($, on) => {
+  engineDraws(on)
+  const ui = await $.ui.mount(noticeProps('Agent "Answer 2+2" finished', { id: 'a08c4850154c180d6', toolUseId: 'toolu_nick', status: 'completed' }))
+
+  expect((await ui.find({ type: 'Text', text: /Answer 2\+2/ }))?.text).toBe(`${nicknameOf('toolu_nick')} · Answer 2+2 finished`)
+  await ui.unmount()
+})
+
+test('a subagent notice with no call id is nicknamed from its task id', async ($, on) => {
+  engineDraws(on)
+  const ui = await $.ui.mount(noticeProps('Agent "Answer 2+2" finished', { id: 'a08c4850154c180d6', status: 'completed' }))
+
+  expect((await ui.find({ type: 'Text', text: /Answer 2\+2/ }))?.text).toBe(`${nicknameOf('a08c4850154c180d6')} · Answer 2+2 finished`)
+  await ui.unmount()
+})
+
+test('a failed subagent notice keeps its warning tail', async ($, on) => {
+  engineDraws(on)
+  const ui = await $.ui.mount(noticeProps('Agent "Answer 2+2" failed', { id: 'a08c4850154c180d6', toolUseId: 'toolu_nick', status: 'failed' }))
+
+  expect((await ui.find({ type: 'Text', text: /Answer 2\+2/ }))?.text).toBe(`${nicknameOf('toolu_nick')} · Answer 2+2 failed`)
+  const tail = await ui.find({ type: 'Text', text: /^ failed$/ })
+  expect(tail?.props.color).toBe(resolveLook('classic', readSettings({})).warnColor)
+  await ui.unmount()
+})
+
+test('a shell notice keeps the engine wording', async ($, on) => {
+  engineDraws(on)
+  const ui = await $.ui.mount(noticeProps('Background command "npm test" completed (exit code 0)', { id: 'bx1', toolUseId: 'toolu_x', status: 'completed' }))
+
+  expect((await ui.find({ type: 'Text', text: /Background/ }))?.text).toBe('Background command "npm test" completed (exit code 0)')
+  await ui.unmount()
+})
+
+test('agent nicknames off keeps the engine wording', { options: { agentNicknames: 'off' } }, async ($, on) => {
+  engineDraws(on)
+  const ui = await $.ui.mount(noticeProps('Agent "Answer 2+2" finished', { id: 'a08c4850154c180d6', toolUseId: 'toolu_nick', status: 'completed' }))
+
+  expect((await ui.find({ type: 'Text', text: /Answer 2\+2/ }))?.text).toBe('Agent "Answer 2+2" finished')
+  await ui.unmount()
+})
+
+test('subagentHead rewrites only Agent heads', () => {
+  expect(subagentHead('Agent "x"', 'Don Chuy')).toBe('Don Chuy · x')
+  expect(subagentHead('Background command "x"', 'Don Chuy')).toBeNull()
 })
 
 test('the first block of a reply carries the Claude label', async ($, on) => {

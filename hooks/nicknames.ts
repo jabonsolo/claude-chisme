@@ -29,3 +29,10 @@ const hashId = (id: string): number => {
 
 /** The same nickname for the same subagent call id, every time. */
 export const nicknameOf = (id: string): string => NICKNAMES[hashId(id) % NICKNAMES.length]!
+
+/** An `Agent "<desc>"` notice head rewritten to `<nickname> · <desc>`, or null for any other head. */
+export const subagentHead = (head: string, nickname: string): string | null => {
+  const match = /^Agent "(.*)"$/.exec(head)
+
+  return match === null ? null : `${nickname} · ${match[1]}`
+}

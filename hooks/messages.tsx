@@ -11,6 +11,7 @@ import { addStamp, isStamped, stampLabel } from './stamps'
 import { lookOf } from './state'
 import type { Context, On } from './state'
 import { addHandback, addRemote, handbackReport, isHandbackText, isRemoteText, originView, viaLabel } from './origins'
+import { subagentHead, nicknameOf } from './nicknames'
 import { noticeParts } from './window'
 
 // Shared state: the same plugin and key name the same value in every file.
@@ -109,7 +110,14 @@ export function registerMessages(on: On, context: Context) {
           return notification(table, line, look.noticeColor)
         }
 
-        const { head, tail, isFailure } = noticeParts(headline)
+        const parts = noticeParts(headline)
+        const { tail, isFailure } = parts
+        const { task } = e.props
+        const seed = task?.toolUseId ?? task?.id
+        const head =
+          look.agentNicknames && seed !== undefined
+            ? (subagentHead(parts.head, nicknameOf(seed)) ?? parts.head)
+            : parts.head
         const line = (
           <table.Text wrap="truncate-end">
             {head}
