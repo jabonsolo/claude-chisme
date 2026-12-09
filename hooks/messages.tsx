@@ -13,9 +13,9 @@ import { addRemote, isRemoteText, originView, viaLabel } from './origins'
 import { noticeParts } from './window'
 
 // Shared state: the same plugin and key name the same value in every file.
-const isOff = atom({ plugin: 'chat-bubbles', key: 'isOff' } as const, false)
-const stamps = atom({ plugin: 'chat-bubbles', key: 'stamps' } as const, {})
-const remoteTexts = atom({ plugin: 'chat-bubbles', key: 'remote' } as const, [] as string[])
+const isOff = atom({ plugin: 'chisme', key: 'isOff' } as const, false)
+const stamps = atom({ plugin: 'chisme', key: 'stamps' } as const, {})
+const remoteTexts = atom({ plugin: 'chisme', key: 'remote' } as const, [] as string[])
 
 // Rows drawn this soon after a (re)load are old turns: their end time is unknown.
 const LOAD_SETTLE_MS = 5000

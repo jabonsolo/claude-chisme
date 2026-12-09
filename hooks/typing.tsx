@@ -8,9 +8,9 @@ import type { Context, On } from './state'
 import { DEFAULT_WRITING, isWritingDesign, nextWriting, writingColumns } from './writing-frames'
 
 // Shared state: the same plugin and key name the same value in every file.
-const isOff = atom({ plugin: 'chat-bubbles', key: 'isOff' } as const, false)
-const writing = atom({ plugin: 'chat-bubbles', key: 'writing' } as const, DEFAULT_WRITING as string)
-const written = atom({ plugin: 'chat-bubbles', key: 'written' } as const, 0)
+const isOff = atom({ plugin: 'chisme', key: 'isOff' } as const, false)
+const writing = atom({ plugin: 'chisme', key: 'writing' } as const, DEFAULT_WRITING as string)
+const written = atom({ plugin: 'chisme', key: 'written' } as const, 0)
 
 // What the plain design's spinner says while a reply is written; the spinner adds `…`.
 export const WRITING = 'writing'

@@ -1,6 +1,6 @@
-# chat-bubbles
+# chisme
 
-A Claude Code mod that draws the terminal transcript as a messenger-style chat.
+A Claude Code mod that draws the terminal transcript as a messenger-style chat (chisme: Mexican Spanish for gossip).
 
 It draws in the terminal only: the desktop, VS Code and mobile apps show the session as usual.
 
@@ -29,21 +29,21 @@ It draws in the terminal only: the desktop, VS Code and mobile apps show the ses
 - The welcome logo sits in a Claude card, its name in the top border.
 - The run-in-background hint under a running call, and the status lines under the logo, draw as small filled pills.
 - Long messages fold after 15 lines, with `… +N lines (ctrl+o to see all)`.
-- While Claude writes a reply, an animated typing bubble stands in for the spinner (`/chat writing` lists the designs: dots, shimmer, quill, ghost, plain; a click on the bubble moves to the next). The reply's text is held back and drawn straight into its bubble once the block is done, never streamed raw first. It is held only while every surface showing the session is a terminal: with an app attached (desktop, VS Code, a phone) replies stream as usual. A reply cut off mid-block (an interrupt, a failed request) keeps the text written so far. Otherwise the spinner reads "Claude is typing…" or "Claude is working…" (each theme has its own words).
+- While Claude writes a reply, an animated typing bubble stands in for the spinner (`/chisme writing` lists the designs: dots, shimmer, quill, ghost, plain; a click on the bubble moves to the next). The reply's text is held back and drawn straight into its bubble once the block is done, never streamed raw first. It is held only while every surface showing the session is a terminal: with an app attached (desktop, VS Code, a phone) replies stream as usual. A reply cut off mid-block (an interrupt, a failed request) keeps the text written so far. Otherwise the spinner reads "Claude is typing…" or "Claude is working…" (each theme has its own words).
 - Turn times: a turn's end time and length sit in the bottom-right corner of its last Claude bubble (`╰── 1:50 PM · 11s ─╯`), and the end-of-turn line goes. The times are kept with the conversation, so a resume brings them back. A turn with no time recorded (from before the mod loaded, or one ended by a reload of the mod) keeps a dim line under the bubble with its length, such as `16s`.
 
 ctrl+o (the full transcript) always shows Claude Code's own rows, unchanged. The mod changes what is drawn, and when a reply's text appears in the terminal: what the model reads and what the transcript stores stay the same, and it uses no tokens.
 
 ## Command
 
-- `/chat`: toggle the chat view.
-- `/chat on`, `/chat off`: set it.
-- `/chat theme`: list the themes, the current one marked.
-- `/chat theme <name>`: switch to a theme; `next` cycles, `random` picks another.
-- `/chat style`: list the bubble styles, the current one marked.
-- `/chat style <name>`: switch the bubble style; `auto` follows the theme, `next` cycles, `random` picks another.
-- `/chat writing`: list the typing bubble designs, the current one marked.
-- `/chat writing <name>`: switch the design (`dots`, `shimmer`, `quill`, `ghost`, or `plain` for the spinner line with time and tokens); `next` cycles. Kept across sessions.
+- `/chisme`: toggle the chat view.
+- `/chisme on`, `/chisme off`: set it.
+- `/chisme theme`: list the themes, the current one marked.
+- `/chisme theme <name>`: switch to a theme; `next` cycles, `random` picks another.
+- `/chisme style`: list the bubble styles, the current one marked.
+- `/chisme style <name>`: switch the bubble style; `auto` follows the theme, `next` cycles, `random` picks another.
+- `/chisme writing`: list the typing bubble designs, the current one marked.
+- `/chisme writing <name>`: switch the design (`dots`, `shimmer`, `quill`, `ghost`, or `plain` for the spinner line with time and tokens); `next` cycles. Kept across sessions.
 - Anything else prints the usage.
 
 ## Themes
@@ -65,7 +65,7 @@ A theme sets the bubbles' colours, fills, avatars and names, the border style, w
 
 ## Bubble styles
 
-The shape a message is drawn in, apart from its colours. `/chat style auto` (the default) uses the theme's own; any other choice holds across themes and sessions.
+The shape a message is drawn in, apart from its colours. `/chisme style auto` (the default) uses the theme's own; any other choice holds across themes and sessions.
 
 - **card:** bordered, the name in the top border, a raised edge in the fill.
 - **tail:** bordered speech bubble with a `◤` / `◥` tail under the speaker's corner.
@@ -80,7 +80,7 @@ Outside fullscreen mode, rows already printed may keep their old look; new rows 
 
 ## Settings
 
-In `/config`, under chat-bubbles:
+In `/config`, under chisme:
 
 | Setting | Default |
 | --- | --- |
@@ -99,11 +99,11 @@ Colors take hex or a Claude Code theme color name. The fills are tuned for a dar
 ## Installing
 
 ```sh
-claude plugin marketplace add jabonsolo/chat-bubbles
-claude plugin install chat-bubbles@jabonsolo-mods
+claude plugin marketplace add jabonsolo/claude-chisme
+claude plugin install chisme@jabonsolo-mods
 ```
 
-Then restart Claude Code. `/chat off` turns it off for the session; uninstall it from `/plugin`.
+Then restart Claude Code. `/chisme off` turns it off for the session; uninstall it from `/plugin`.
 
 Mods run with your permissions, outside any sandbox: read the code before you install it. An organization that allows only managed mods blocks it.
 
@@ -122,7 +122,7 @@ claude plugin test .
 - `hooks/messages.tsx`: your prompts, Claude's replies, notices, command output and turn times.
 - `hooks/tools.tsx`: tool calls, their results and runs of them.
 - `hooks/typing.tsx`: the held reply text, the typing bubble and the spinner's words.
-- `hooks/chat-command.ts`: `/chat` and its subcommands.
+- `hooks/chisme-command.ts`: `/chisme` and its subcommands.
 - `hooks/system.tsx`: the logo card, the question bubble, the background hint and status pills.
 - `hooks/origins.ts`: where a user-role message came from, and so where it is drawn.
 - `hooks/rows.tsx`: shared row pieces (notification bars, folds, output windows, reply text).
@@ -139,7 +139,7 @@ claude plugin test .
 - `hooks/links.ts`: turns bare URLs into links and cuts long ones to fit.
 - `hooks/window.ts`: the text and paging of a call's output window.
 - `hooks/stamps.ts`: turn times kept per reply and matched to the end-of-turn line.
-- `types/index.d.ts`: the `$.state` contract (the `/chat` on/off flag, the theme, bubble style and typing design, the turn times, the opened folds, where each output window is paged to, how much of a reply is written, and the prompts that came from your phone).
+- `types/index.d.ts`: the `$.state` contract (the `/chisme` on/off flag, the theme, bubble style and typing design, the turn times, the opened folds, where each output window is paged to, how much of a reply is written, and the prompts that came from your phone).
 - `.claude-plugin/types/` is written by Claude Code on each load and is not tracked.
 
 A file that reads or writes shared state declares the atoms it uses itself (the same plugin and key name the same value), and a helper that takes `$` from another file is a function declaration: Claude Code's load-time scan follows `$` and state only that way.

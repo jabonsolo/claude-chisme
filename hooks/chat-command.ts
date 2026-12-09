@@ -21,19 +21,19 @@ import { DEFAULT_WRITING, WRITING_DESIGNS, isWritingDesign, nextWriting, writing
 import type { WritingDesign } from './writing-frames'
 
 // Shared state: the same plugin and key name the same value in every file.
-const bubbleStyle = atom({ plugin: 'chat-bubbles', key: 'style' } as const, AUTO_STYLE)
-const isOff = atom({ plugin: 'chat-bubbles', key: 'isOff' } as const, false)
-const theme = atom({ plugin: 'chat-bubbles', key: 'theme' } as const, DEFAULT_THEME)
-const writing = atom({ plugin: 'chat-bubbles', key: 'writing' } as const, DEFAULT_WRITING as string)
+const bubbleStyle = atom({ plugin: 'chisme', key: 'style' } as const, AUTO_STYLE)
+const isOff = atom({ plugin: 'chisme', key: 'isOff' } as const, false)
+const theme = atom({ plugin: 'chisme', key: 'theme' } as const, DEFAULT_THEME)
+const writing = atom({ plugin: 'chisme', key: 'writing' } as const, DEFAULT_WRITING as string)
 
 const USAGE = [
-  'Usage: /chat [on|off]. With no argument it toggles the chat view.',
-  '       /chat theme [<name>|next|random]. With no name it lists the themes.',
-  '       /chat style [<name>|auto|next|random]. With no name it lists the bubble styles.',
-  '       /chat writing [<name>|next]. With no name it lists the typing bubble designs.',
+  'Usage: /chisme [on|off]. With no argument it toggles the chat view.',
+  '       /chisme theme [<name>|next|random]. With no name it lists the themes.',
+  '       /chisme style [<name>|auto|next|random]. With no name it lists the bubble styles.',
+  '       /chisme writing [<name>|next]. With no name it lists the typing bubble designs.',
 ].join('\n')
 
-/** What `/chat <args>` asks for. */
+/** What `/chisme <args>` asks for. */
 export type ChatCommand =
   | { kind: 'toggle'; isOff: boolean | null }
   | { kind: 'themes' }
@@ -66,10 +66,10 @@ export const parseChat = (args: string): ChatCommand => {
   return { kind: 'usage' }
 }
 
-/** The list /chat writing prints, the current design marked. */
+/** The list /chisme writing prints, the current design marked. */
 export const writingList = (current: string): string =>
   [
-    'Typing bubble designs (/chat writing <name> or next; a click on the bubble moves to the next):',
+    'Typing bubble designs (/chisme writing <name> or next; a click on the bubble moves to the next):',
     '',
     ...WRITING_DESIGNS.map(name =>
       name === current
@@ -78,7 +78,7 @@ export const writingList = (current: string): string =>
     ),
   ].join('\n')
 
-/** The design a `/chat writing <word>` lands on, or null for an unknown word. */
+/** The design a `/chisme writing <word>` lands on, or null for an unknown word. */
 export const pickWriting = (word: string, current: string): WritingDesign | null => {
   if (word === 'next') {
     return nextWriting(isWritingDesign(current) ? current : DEFAULT_WRITING)
@@ -87,10 +87,10 @@ export const pickWriting = (word: string, current: string): WritingDesign | null
   return isWritingDesign(word) ? word : null
 }
 
-/** The theme list /chat theme prints, the current one marked. */
+/** The theme list /chisme theme prints, the current one marked. */
 export const themeList = (current: string): string =>
   [
-    'Themes (/chat theme <name>, next or random):',
+    'Themes (/chisme theme <name>, next or random):',
     '',
     ...THEME_NAMES.map(name =>
       name === current
@@ -99,10 +99,10 @@ export const themeList = (current: string): string =>
     ),
   ].join('\n')
 
-/** The style list /chat style prints: the chosen one marked, auto saying what it gives. */
+/** The style list /chisme style prints: the chosen one marked, auto saying what it gives. */
 export const styleList = (chosen: string, themeName: string): string =>
   [
-    'Bubble styles (/chat style <name>, auto, next or random):',
+    'Bubble styles (/chisme style <name>, auto, next or random):',
     '',
     chosen === AUTO_STYLE
       ? `- **auto** (current): the theme's own, ${themeStyle(themeName)} for ${themeName}`
@@ -114,7 +114,7 @@ export const styleList = (chosen: string, themeName: string): string =>
     ),
   ].join('\n')
 
-/** The style a `/chat style <word>` lands on, or null for an unknown word. */
+/** The style a `/chisme style <word>` lands on, or null for an unknown word. */
 export const pickStyle = (word: string, current: string, roll: number): string | null => {
   const names = [AUTO_STYLE, ...STYLE_NAMES]
 
@@ -129,7 +129,7 @@ export const pickStyle = (word: string, current: string, roll: number): string |
   return word === AUTO_STYLE || isStyle(word) ? word : null
 }
 
-/** The theme a `/chat theme <word>` lands on, or null for an unknown word. */
+/** The theme a `/chisme theme <word>` lands on, or null for an unknown word. */
 export const pickTheme = (word: string, current: string, roll: number): string | null => {
   if (word === 'next') {
     return nextTheme(current)
@@ -142,9 +142,9 @@ export const pickTheme = (word: string, current: string, roll: number): string |
   return isTheme(word) ? word : null
 }
 
-/** `/chat` and its subcommands: the view on or off, the theme, bubble style and typing design. */
+/** `/chisme` and its subcommands: the view on or off, the theme, bubble style and typing design. */
 export function registerChatCommand(on: On, { settings }: Context) {
-  on('command.run', { command: 'chat' }, async ($, e) => {
+  on('command.run', { command: 'chisme' }, async ($, e) => {
     const wanted = parseChat(e.args)
 
     if (wanted.kind === 'usage') {

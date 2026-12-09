@@ -19,9 +19,9 @@ export const STYLE_KEY = 'style'
 export const WRITING_KEY = 'writing'
 
 // The theme rows are drawn in; a write redraws every row that read it.
-const theme = atom({ plugin: 'chat-bubbles', key: 'theme' } as const, DEFAULT_THEME)
+const theme = atom({ plugin: 'chisme', key: 'theme' } as const, DEFAULT_THEME)
 // The bubble style, or auto for the theme's own.
-const bubbleStyle = atom({ plugin: 'chat-bubbles', key: 'style' } as const, AUTO_STYLE)
+const bubbleStyle = atom({ plugin: 'chisme', key: 'style' } as const, AUTO_STYLE)
 
 /** The look to draw with now: /config's layout in the chosen theme. */
 export async function lookOf($: Dollar, settings: Settings): Promise<Look> {

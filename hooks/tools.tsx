@@ -21,9 +21,9 @@ import { groupSummary, toolSummary } from './summary'
 import { callView } from './window'
 
 // Shared state: the same plugin and key name the same value in every file.
-const isOff = atom({ plugin: 'chat-bubbles', key: 'isOff' } as const, false)
-const opened = atom({ plugin: 'chat-bubbles', key: 'opened' } as const, [] as string[])
-const scrolled = atom({ plugin: 'chat-bubbles', key: 'scrolled' } as const, {} as Record<string, number>)
+const isOff = atom({ plugin: 'chisme', key: 'isOff' } as const, false)
+const opened = atom({ plugin: 'chisme', key: 'opened' } as const, [] as string[])
+const scrolled = atom({ plugin: 'chisme', key: 'scrolled' } as const, {} as Record<string, number>)
 
 // File-changing calls draw as a diff chip; ctrl+o shows the diff itself.
 const FILE_TOOLS = new Set(['Edit', 'Write', 'MultiEdit', 'NotebookEdit'])

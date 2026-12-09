@@ -21,7 +21,7 @@ import { groupSummary, toolSummary } from './summary'
 import { callView, noticeParts, windowOf } from './window'
 
 const USER = {
-  plugin: 'chat-bubbles',
+  plugin: 'chisme',
   component: 'UserMessage',
   requestId: 'msg-1',
   surface: 'terminal',
@@ -34,7 +34,7 @@ const USER = {
 } as const
 
 const ASSISTANT = {
-  plugin: 'chat-bubbles',
+  plugin: 'chisme',
   component: 'AssistantMessage',
   requestId: 'msg-2',
   surface: 'terminal',
@@ -149,7 +149,7 @@ test('bubbles are wide enough for their label in the border', () => {
 })
 
 const TOOL_USE = {
-  plugin: 'chat-bubbles',
+  plugin: 'chisme',
   component: 'ToolUse',
   requestId: 'tu-1',
   surface: 'terminal',
@@ -166,7 +166,7 @@ const TOOL_USE = {
 } as const
 
 const TOOL_RESULT = {
-  plugin: 'chat-bubbles',
+  plugin: 'chisme',
   component: 'ToolResult',
   requestId: 'tu-1',
   surface: 'terminal',
@@ -181,7 +181,7 @@ const TOOL_RESULT = {
 } as const
 
 const SPINNER = {
-  plugin: 'chat-bubbles',
+  plugin: 'chisme',
   component: 'Spinner',
   requestId: 'main',
   surface: 'terminal',
@@ -312,7 +312,7 @@ test('diff stats count patch lines, a new file its lines', () => {
 })
 
 const GROUP = {
-  plugin: 'chat-bubbles',
+  plugin: 'chisme',
   component: 'ToolGroup',
   requestId: 'grp-1',
   surface: 'terminal',
@@ -347,7 +347,7 @@ test('group summaries count calls by tool in order', () => {
 })
 
 const COMMAND_OUTPUT = {
-  plugin: 'chat-bubbles',
+  plugin: 'chisme',
   component: 'CommandOutput',
   requestId: 'cmd-1',
   surface: 'terminal',
@@ -396,12 +396,12 @@ test('the spinner says Claude is typing, or working during tools', async ($, on)
   await working.unmount()
 })
 
-test('/chat turns the bubbles off', async ($, on) => {
+test('/chisme turns the bubbles off', async ($, on) => {
   engineDraws(on)
-  on('command.register', () => ({ value: { command: 'chat' } }))
+  on('command.register', () => ({ value: { command: 'chisme' } }))
 
   const result = await $.command.run({
-    command: 'chat',
+    command: 'chisme',
     args: '',
     origin: { kind: 'composer' },
     presentation: { isFullscreen: false, columns: 100 },
@@ -467,7 +467,7 @@ test('a code block in a reply draws as numbered, highlighted code', async ($, on
 })
 
 const TURN = {
-  plugin: 'chat-bubbles',
+  plugin: 'chisme',
   component: 'TurnDuration',
   requestId: 'turn-1',
   surface: 'terminal',
@@ -477,7 +477,7 @@ const TURN = {
 
 const runChat = ($: Parameters<TestBody>[0], args: string) =>
   $.command.run({
-    command: 'chat',
+    command: 'chisme',
     args,
     origin: { kind: 'composer' },
     presentation: { isFullscreen: false, columns: 100 },
@@ -530,7 +530,7 @@ test('a finished subagent call draws as an agent bubble', { options: { toolRows:
 
 test('a live turn ends in a time footer, an old one shows its length', async ($, on) => {
   engineDraws(on)
-  on('command.register', () => ({ value: { command: 'chat' } }))
+  on('command.register', () => ({ value: { command: 'chisme' } }))
   on('session.start', (_, e) => ({ cwd: e.cwd }))
   const clock = mock.clock(on, { now: 1_000_000 })
   await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
@@ -547,7 +547,7 @@ test('a live turn ends in a time footer, an old one shows its length', async ($,
   await live.unmount()
 })
 
-test('/chat takes on, off and help', async ($, on) => {
+test('/chisme takes on, off and help', async ($, on) => {
   engineDraws(on)
 
   expect((await runChat($, '--help')).text).toMatch(/^Usage/)
@@ -834,7 +834,7 @@ test('a subagent hand-back draws nothing', async ($, on) => {
   await ui.unmount()
 })
 
-test('/chat parses toggles, theme lists and theme picks', () => {
+test('/chisme parses toggles, theme lists and theme picks', () => {
   expect(parseChat('')).toEqual({ kind: 'toggle', isOff: null })
   expect(parseChat(' OFF ')).toEqual({ kind: 'toggle', isOff: true })
   expect(parseChat('theme')).toEqual({ kind: 'themes' })
@@ -883,9 +883,9 @@ test('next wraps round, random never repeats, unknown words pick nothing', () =>
   expect(themeList('irc')).toMatch(/\*\*irc\*\* \(current\)/)
 })
 
-test('/chat theme redraws bubbles in the theme', async ($, on) => {
+test('/chisme theme redraws bubbles in the theme', async ($, on) => {
   engineDraws(on)
-  on('command.register', () => ({ value: { command: 'chat' } }))
+  on('command.register', () => ({ value: { command: 'chisme' } }))
 
   mock.store(on)
   expect((await runChat($, 'theme phosphor')).text).toMatch(/^Theme: phosphor\..*; bar bubbles\.$/)
@@ -907,7 +907,7 @@ test('/chat theme redraws bubbles in the theme', async ($, on) => {
 
 test('an unknown theme lists the themes and changes nothing', async ($, on) => {
   engineDraws(on)
-  on('command.register', () => ({ value: { command: 'chat' } }))
+  on('command.register', () => ({ value: { command: 'chisme' } }))
 
   expect((await runChat($, 'theme mauve')).text).toMatch(/^No theme "mauve"/)
   const ui = await $.ui.mount(USER)
@@ -917,7 +917,7 @@ test('an unknown theme lists the themes and changes nothing', async ($, on) => {
 
 test('a theme chosen in an earlier session comes back at start', async ($, on) => {
   engineDraws(on)
-  on('command.register', () => ({ value: { command: 'chat' } }))
+  on('command.register', () => ({ value: { command: 'chisme' } }))
   on('session.start', (_, e) => ({ cwd: e.cwd }))
   mock.store(on, { theme: 'sakura' })
   mock.clock(on, { now: 1_000_000 })
@@ -936,7 +936,7 @@ test('the spinner speaks the theme\'s words', async ($, on) => {
 
     return <Text>{props.message ?? 'engine'}</Text>
   })
-  on('command.register', () => ({ value: { command: 'chat' } }))
+  on('command.register', () => ({ value: { command: 'chisme' } }))
   mock.store(on)
   await runChat($, 'theme ember')
 
@@ -945,7 +945,7 @@ test('the spinner speaks the theme\'s words', async ($, on) => {
   await ui.unmount()
 })
 
-test('/chat parses style lists and picks', () => {
+test('/chisme parses style lists and picks', () => {
   expect(parseChat('style')).toEqual({ kind: 'styles' })
   expect(parseChat('styles')).toEqual({ kind: 'styles' })
   expect(parseChat('style Pill')).toEqual({ kind: 'style', name: 'pill' })
@@ -985,7 +985,7 @@ const drawIn = async (
 
 test('every style draws your prompt and Claude\'s reply with their names', async ($, on) => {
   engineDraws(on)
-  on('command.register', () => ({ value: { command: 'chat' } }))
+  on('command.register', () => ({ value: { command: 'chisme' } }))
   mock.store(on)
 
   for (const style of STYLE_NAMES) {
@@ -1003,7 +1003,7 @@ test('every style draws your prompt and Claude\'s reply with their names', async
 
 test('pill drops the border and caps the fill; bar draws a bar in your colour', async ($, on) => {
   engineDraws(on)
-  on('command.register', () => ({ value: { command: 'chat' } }))
+  on('command.register', () => ({ value: { command: 'chisme' } }))
   mock.store(on)
 
   const pill = await drawIn($, 'pill', USER)
@@ -1023,7 +1023,7 @@ test('pill drops the border and caps the fill; bar draws a bar in your colour', 
 
 test('shadow shades down and right; tail hangs a tail under the corner', async ($, on) => {
   engineDraws(on)
-  on('command.register', () => ({ value: { command: 'chat' } }))
+  on('command.register', () => ({ value: { command: 'chisme' } }))
   mock.store(on)
 
   const shadow = await drawIn($, 'shadow', ASSISTANT)
@@ -1041,7 +1041,7 @@ test('shadow shades down and right; tail hangs a tail under the corner', async (
 
 test('log puts the name before the text; a later part lines up under it', async ($, on) => {
   engineDraws(on)
-  on('command.register', () => ({ value: { command: 'chat' } }))
+  on('command.register', () => ({ value: { command: 'chisme' } }))
   mock.store(on)
   await runChat($, 'theme irc')
 
@@ -1058,7 +1058,7 @@ test('log puts the name before the text; a later part lines up under it', async 
 
 test('a style chosen in an earlier session comes back at start', async ($, on) => {
   engineDraws(on)
-  on('command.register', () => ({ value: { command: 'chat' } }))
+  on('command.register', () => ({ value: { command: 'chisme' } }))
   on('session.start', (_, e) => ({ cwd: e.cwd }))
   mock.store(on, { style: 'pill' })
   mock.clock(on, { now: 1_000_000 })
@@ -1162,7 +1162,7 @@ test('while Claude writes, an animated typing bubble stands in for the spinner',
   await ui.unmount()
 })
 
-test('/chat writing picks a design; plain keeps the engine line', async ($, on) => {
+test('/chisme writing picks a design; plain keeps the engine line', async ($, on) => {
   drawsOn(on)
   on('ui.render', ($, e) => {
     const { Text } = $.ui.resolve(e)
@@ -1170,7 +1170,7 @@ test('/chat writing picks a design; plain keeps the engine line', async ($, on) 
 
     return <Text>{props.message ?? 'engine'}</Text>
   })
-  on('command.register', () => ({ value: { command: 'chat' } }))
+  on('command.register', () => ({ value: { command: 'chisme' } }))
   mock.store(on)
 
   expect((await runChat($, 'writing')).text).toContain('**dots** (current)')

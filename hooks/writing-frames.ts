@@ -169,6 +169,6 @@ export const writingColumns = (design: WritingDesign, chatColumns: number): numb
   return '• • •   999s'.length
 }
 
-/** The design after this one, for a click or `/chat writing next`. */
+/** The design after this one, for a click or `/chisme writing next`. */
 export const nextWriting = (design: WritingDesign): WritingDesign =>
   WRITING_DESIGNS[(WRITING_DESIGNS.indexOf(design) + 1) % WRITING_DESIGNS.length] ?? DEFAULT_WRITING

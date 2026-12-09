@@ -8,7 +8,7 @@ import type { Context, On, Table } from './state'
 import type { BorderStyle, Look } from './themes'
 
 // Shared state: the same plugin and key name the same value in every file.
-const isOff = atom({ plugin: 'chat-bubbles', key: 'isOff' } as const, false)
+const isOff = atom({ plugin: 'chisme', key: 'isOff' } as const, false)
 
 // Columns the pill's caps and spaces take around its text.
 const PILL_INSET = 4

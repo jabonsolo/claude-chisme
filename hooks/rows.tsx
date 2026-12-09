@@ -11,8 +11,8 @@ import { windowOf } from './window'
 import type { CallView, Outcome } from './window'
 
 // Shared state: the same plugin and key name the same value in every file.
-const opened = atom({ plugin: 'chat-bubbles', key: 'opened' } as const, [] as string[])
-const scrolled = atom({ plugin: 'chat-bubbles', key: 'scrolled' } as const, {} as Record<string, number>)
+const opened = atom({ plugin: 'chisme', key: 'opened' } as const, [] as string[])
+const scrolled = atom({ plugin: 'chisme', key: 'scrolled' } as const, {} as Record<string, number>)
 
 export const DEFAULT_COLUMNS = 80
 // Columns a bubble's border and padding take from its text.

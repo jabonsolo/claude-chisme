@@ -1,5 +1,5 @@
 {
-  "name": "chat-bubbles",
+  "name": "chisme",
   "version": "0.13.0",
   "description": "Draws the terminal transcript as a messenger-style chat with speech bubbles, in switchable themes and bubble styles",
   "author": {

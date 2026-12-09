@@ -13,9 +13,9 @@ import { registerTyping } from './typing'
 import { DEFAULT_WRITING, isWritingDesign } from './writing-frames'
 
 // Shared state: the same plugin and key name the same value in every file.
-const bubbleStyle = atom({ plugin: 'chat-bubbles', key: 'style' } as const, AUTO_STYLE)
-const theme = atom({ plugin: 'chat-bubbles', key: 'theme' } as const, DEFAULT_THEME)
-const writing = atom({ plugin: 'chat-bubbles', key: 'writing' } as const, DEFAULT_WRITING as string)
+const bubbleStyle = atom({ plugin: 'chisme', key: 'style' } as const, AUTO_STYLE)
+const theme = atom({ plugin: 'chisme', key: 'theme' } as const, DEFAULT_THEME)
+const writing = atom({ plugin: 'chisme', key: 'writing' } as const, DEFAULT_WRITING as string)
 
 export { parseChat, pickStyle, pickTheme, pickWriting, styleList, themeList, writingList } from './chat-command'
 export type { ChatCommand } from './chat-command'
@@ -27,8 +27,8 @@ export const register: Register = (on, options) => {
   on('session.start', async ($, e, next) => {
     context.loadedAt = await $.clock.now()
     await $.command.register({
-      name: 'chat',
-      description: 'Chat bubble view on or off, its theme, bubble style or typing design: /chat [on|off|theme|style|writing]',
+      name: 'chisme',
+      description: 'Chat bubble view on or off, its theme, bubble style or typing design: /chisme [on|off|theme|style|writing]',
       argumentHint: '[on|off|theme <name|next|random>|style <name|auto|next|random>|writing <name|next>]',
     })
 

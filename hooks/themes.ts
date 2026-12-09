@@ -17,7 +17,7 @@ const STYLE_BLURBS: Record<BubbleStyle, string> = {
   log: 'IRC log: name then text on the same line, no box',
 }
 
-/** Style names in the order /chat style lists and cycles them. */
+/** Style names in the order /chisme style lists and cycles them. */
 export const STYLE_NAMES = Object.keys(STYLE_BLURBS) as BubbleStyle[]
 
 /** Follow the theme's own style. */
@@ -37,7 +37,7 @@ type Palette = {
   agent: Speaker
   labels: Labels
   border: BorderStyle
-  /** The theme's own bubble style, used while /chat style is auto. */
+  /** The theme's own bubble style, used while /chisme style is auto. */
   style: BubbleStyle
   /** Draw the one-cell raised edge under and beside each bubble. */
   isRaised: boolean
@@ -192,7 +192,7 @@ const PALETTES: Record<string, Palette> = {
   },
 }
 
-/** Theme names in the order /chat theme lists and cycles them. */
+/** Theme names in the order /chisme theme lists and cycles them. */
 export const THEME_NAMES: readonly string[] = [DEFAULT_THEME, ...Object.keys(PALETTES)]
 
 export const isTheme = (name: unknown): name is string =>
