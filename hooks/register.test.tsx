@@ -2092,3 +2092,10 @@ test('charro: blank halves carry no background', () => {
   const crown = charroArt('bordado', 'zapata')[0]!.find(run => run.text === '▗███▖')
   expect(crown).toEqual({ text: '▗███▖', color: '#d6b478' })
 })
+
+test('charro settings: defaults, choices and typos', () => {
+  expect(readSettings({})).toMatchObject({ sombrero: 'bordado', bigote: 'zapata' })
+  expect(readSettings({ sombrero: 'ancho', bigote: 'caído' })).toMatchObject({ sombrero: 'ancho', bigote: 'caído' })
+  expect(readSettings({ sombrero: 'ninguno', bigote: 'ninguno' })).toMatchObject({ sombrero: 'ninguno', bigote: 'ninguno' })
+  expect(readSettings({ sombrero: 'big', bigote: 42 })).toMatchObject({ sombrero: 'bordado', bigote: 'zapata' })
+})
