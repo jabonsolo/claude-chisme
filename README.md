@@ -10,6 +10,14 @@ It draws in the terminal only: the desktop, VS Code and mobile apps show the ses
 | --- | --- |
 | ![A diff chip opened under a prompt](docs/diff.png) | ![The typing bubble while Claude writes](docs/typing.png) |
 
+| A Mermaid block drawn as its diagram |
+| --- |
+| ![A reply with a CI pipeline flowchart drawn in box-drawing characters](docs/mermaid.png) |
+
+| The settings pane, on a light base |
+| --- |
+| ![The /chisme settings pane beside the transcript, with a sample prompt and reply in light colours](docs/pane-light.png) |
+
 ## What it does
 
 - Every bubble carries its label in its top border, card style, right after the corner: avatar and name in the speaker's colour, bold, then the border (`╭✻ Claude ───╮`). A name too long for the bubble is cut with `…`. The two columns beside the bubble stay blank.
