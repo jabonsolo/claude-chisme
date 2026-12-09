@@ -1362,7 +1362,7 @@ test('prompt bubbles say what Claude asks', () => {
   expect(pillText('(ctrl+b to run in background)')).toBe('ctrl+b to run in background')
 })
 
-test('a permission prompt gets a Claude bubble above the engine prompt', async ($, on) => {
+test('a permission prompt gets one Claude line above the engine prompt', async ($, on) => {
   mock.env(on, { TERM_PROGRAM: 'ghostty' })
   const ui = await $.ui.mount({
     ...SYSTEM_ROW,
@@ -1370,10 +1370,9 @@ test('a permission prompt gets a Claude bubble above the engine prompt', async (
     requestId: 'site:ask:1',
     props: { tool: 'Bash', input: { command: 'npm test' }, tool_use_id: 't1', reason: 'Runs the suite' },
   })
-  const texts = (await ui.findAll({ type: 'Text' })).map(node => node.text)
 
-  expect(texts.some(text => text.trim() === 'May I use Bash · npm test?')).toBe(true)
-  expect(texts.some(text => text.trim() === 'Runs the suite')).toBe(true)
+  expect(await ui.find({ type: 'Text', text: ' May I use Bash · npm test?' })).toBeTruthy()
+  expect(await ui.find({ type: 'Text', text: ' · Runs the suite' })).toBeTruthy()
   await ui.unmount()
 })
 

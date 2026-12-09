@@ -137,9 +137,26 @@ const logoCard = ({ Box, Text }: Table, look: Look, logo: RenderChildren) => (
   </Box>
 )
 
+/**
+ * One line Claude says above a permission prompt: its name, then the ask,
+ * the reason dim after it. A prompt's add-on rows are few, or none in a full
+ * fullscreen view, so it takes the least room it can.
+ */
+const promptLine = ({ Box, Text }: Table, look: Look, line: string, detail: string | undefined) => (
+  <Box paddingLeft={AVATAR_COLUMNS + 1}>
+    <Text wrap="truncate-end">
+      <Text color={look.claude.color} weight="bold">{`${look.claude.avatar} ${look.labels.claude}`}</Text>
+      {` ${line}`}
+      {detail === undefined || detail.trim() === '' ? null : (
+        <Text dimColor>{` · ${detail.trim().replace(/\s+/g, ' ')}`}</Text>
+      )}
+    </Text>
+  </Box>
+)
+
 /** The rows around the chat: permission prompts, questions, progress hints and status notices. */
 export function registerSystem(on: On, { settings }: Context) {
-  // A permission prompt: Claude asks in a bubble, the engine keeps the consent below it.
+  // A permission prompt: Claude asks in one line, the engine keeps the consent below it.
   on('ui.render', { component: 'Ask', surface: 'terminal' }, async ($, e, next) => {
     if (await read($, isOff)) {
       return next(e)
@@ -151,7 +168,7 @@ export function registerSystem(on: On, { settings }: Context) {
 
     return (
       <table.Box flexDirection="column">
-        {promptBubble(table, look, chatColumns(e.viewport?.columns, look.maxWidth), line, e.props.reason)}
+        {promptLine(table, look, line, e.props.reason)}
         {await next(e)}
       </table.Box>
     )
