@@ -15,6 +15,10 @@ declare module 'claude-code' {
       theme: string
       /** The bubble style (/chat style), or auto for the theme's own. */
       style: string
+      /** The typing bubble's design (/chat writing), seeded from the store. */
+      writing: string
+      /** Characters of the reply written so far, while its text is held back. */
+      written: number
     }
   }
 }

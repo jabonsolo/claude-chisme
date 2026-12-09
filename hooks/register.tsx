@@ -7,6 +7,15 @@ import { MAX_URL_LABEL, drawsLinks, linkify, shownText } from './links'
 import { foldText, formatClock, formatDuration } from './format'
 import { holdText } from './hold'
 import {
+  DEFAULT_WRITING,
+  WRITING_DESIGNS,
+  isWritingDesign,
+  nextWriting,
+  writingBlurb,
+  writingColumns,
+} from './writing-frames'
+import type { WritingDesign } from './writing-frames'
+import {
   ASSISTANT_SHARE,
   AVATAR_COLUMNS,
   USER_SHARE,
@@ -51,14 +60,17 @@ const USAGE = [
   'Usage: /chat [on|off]. With no argument it toggles the chat view.',
   '       /chat theme [<name>|next|random]. With no name it lists the themes.',
   '       /chat style [<name>|auto|next|random]. With no name it lists the bubble styles.',
+  '       /chat writing [<name>|next]. With no name it lists the typing bubble designs.',
 ].join('\n')
-// The store keys the chosen theme and bubble style are kept under, across sessions.
+// The store keys the chosen theme, bubble style and typing design are kept under, across sessions.
 const THEME_KEY = 'theme'
 const STYLE_KEY = 'style'
-// What the typing bubble says while a reply is written; the spinner adds `…`.
+const WRITING_KEY = 'writing'
+// What the plain design's spinner says while a reply is written; the spinner adds `…`.
 export const WRITING = 'writing'
-// A long spinner line, to size the typing bubble so it does not grow as it counts.
-const WRITING_SAMPLE = '✻ writing… (1m 59s · ↓ 99.9k tokens)'
+// The typing bubble's animation: its key in the drawing, and its count step.
+const WRITING_CLIENT = 'writing'
+const COUNT_STEP = 40
 
 const isOff = atom({ plugin: 'chat-bubbles', key: 'isOff' } as const, false)
 const stamps = atom({ plugin: 'chat-bubbles', key: 'stamps' } as const, {})
@@ -75,6 +87,37 @@ const WINDOW_INSET = 12
 const theme = atom({ plugin: 'chat-bubbles', key: 'theme' } as const, DEFAULT_THEME)
 // The bubble style, or auto for the theme's own.
 const bubbleStyle = atom({ plugin: 'chat-bubbles', key: 'style' } as const, AUTO_STYLE)
+// The typing bubble's design, and how much of the reply it has seen written.
+const writing = atom({ plugin: 'chat-bubbles', key: 'writing' } as const, DEFAULT_WRITING as string)
+const written = atom({ plugin: 'chat-bubbles', key: 'written' } as const, 0)
+
+/** Counts a reply's text as it streams, writing the count every COUNT_STEP characters. */
+async function* counted<C extends { kind: string; text?: string }, R>(
+  stream: AsyncIterator<C, R>,
+  onCount: (chars: number) => Promise<void>,
+): AsyncGenerator<C, R> {
+  let chars = 0
+  let told = 0
+
+  for (;;) {
+    const step = await stream.next()
+
+    if (step.done === true) {
+      return step.value
+    }
+
+    if (step.value.kind === 'text') {
+      chars += step.value.text?.length ?? 0
+
+      if (chars - told >= COUNT_STEP) {
+        told = chars
+        await onCount(chars)
+      }
+    }
+
+    yield step.value
+  }
+}
 
 /** A run of text in a folded line, in its own colour or the line's dim. */
 type Part = { text: string; color?: string }
@@ -298,6 +341,8 @@ export type ChatCommand =
   | { kind: 'theme'; name: string }
   | { kind: 'styles' }
   | { kind: 'style'; name: string }
+  | { kind: 'writings' }
+  | { kind: 'writing'; name: string }
   | { kind: 'usage' }
 
 export const parseChat = (args: string): ChatCommand => {
@@ -315,7 +360,32 @@ export const parseChat = (args: string): ChatCommand => {
     return name === undefined ? { kind: 'styles' } : { kind: 'style', name }
   }
 
+  if (word === 'writing' && rest.length === 0) {
+    return name === undefined ? { kind: 'writings' } : { kind: 'writing', name }
+  }
+
   return { kind: 'usage' }
+}
+
+/** The list /chat writing prints, the current design marked. */
+export const writingList = (current: string): string =>
+  [
+    'Typing bubble designs (/chat writing <name> or next; a click on the bubble moves to the next):',
+    '',
+    ...WRITING_DESIGNS.map(name =>
+      name === current
+        ? `- **${name}** (current): ${writingBlurb(name)}`
+        : `- ${name}: ${writingBlurb(name)}`,
+    ),
+  ].join('\n')
+
+/** The design a `/chat writing <word>` lands on, or null for an unknown word. */
+export const pickWriting = (word: string, current: string): WritingDesign | null => {
+  if (word === 'next') {
+    return nextWriting(isWritingDesign(current) ? current : DEFAULT_WRITING)
+  }
+
+  return isWritingDesign(word) ? word : null
 }
 
 /** The theme list /chat theme prints, the current one marked. */
@@ -404,6 +474,26 @@ export const register: Register = (on, options) => {
       await update($, bubbleStyle, () => storedStyle)
     }
 
+    const storedWriting = await $.store.get(WRITING_KEY)
+
+    if (isWritingDesign(storedWriting) && (await read($, writing)) === DEFAULT_WRITING) {
+      await update($, writing, () => storedWriting)
+    }
+
+    return next(e)
+  })
+
+  // A click on the typing bubble moves to the next design.
+  on('ui.message', async ($, e, next) => {
+    if (e.element !== WRITING_CLIENT) {
+      return next(e)
+    }
+
+    const current = await read($, writing)
+    const chosen = nextWriting(isWritingDesign(current) ? current : DEFAULT_WRITING)
+    await update($, writing, () => chosen)
+    await $.store.set(WRITING_KEY, chosen)
+
     return next(e)
   })
 
@@ -435,7 +525,11 @@ export const register: Register = (on, options) => {
       return yield* stream
     }
 
-    return yield* holdText(stream)
+    await update($, written, () => 0)
+
+    return yield* holdText(counted(stream, async chars => {
+      await update($, written, () => chars)
+    }))
   })
 
   on('command.run', { command: 'chat' }, async ($, e) => {
@@ -466,6 +560,24 @@ export const register: Register = (on, options) => {
 
     if (wanted.kind === 'styles') {
       return { text: styleList(await read($, bubbleStyle), await read($, theme)) }
+    }
+
+    if (wanted.kind === 'writings') {
+      return { text: writingList(await read($, writing)) }
+    }
+
+    if (wanted.kind === 'writing') {
+      const current = await read($, writing)
+      const chosen = pickWriting(wanted.name, current)
+
+      if (chosen === null) {
+        return { text: `No typing bubble design "${wanted.name}".\n\n${writingList(current)}` }
+      }
+
+      await update($, writing, () => chosen)
+      await $.store.set(WRITING_KEY, chosen)
+
+      return { text: `Typing bubble: ${chosen}. ${writingBlurb(chosen)}.` }
     }
 
     if (wanted.kind === 'style') {
@@ -671,18 +783,31 @@ export const register: Register = (on, options) => {
 
       // The reply's text is held back (turn.step): a typing bubble stands in.
       if (e.props.mode === 'responding') {
+        const stored = await read($, writing)
+        const design = isWritingDesign(stored) ? stored : DEFAULT_WRITING
+
+        if (design === 'plain') {
+          return next({ ...e, props: { ...e.props, message: WRITING } })
+        }
+
         const table = $.ui.resolve(e)
         const chatWidth = chatColumns(e.viewport?.columns, look.maxWidth)
-        const line = await next({ ...e, props: { ...e.props, message: WRITING } })
+        const columns = writingColumns(design, chatWidth)
 
         return bubble(table, {
           look,
           speaker: look.claude,
           label: look.labels.claude,
-          width: bubbleWidth(WRITING_SAMPLE, look.labels.claude, chatWidth, ASSISTANT_SHARE),
+          width: bubbleWidth('x'.repeat(columns), look.labels.claude, chatWidth, ASSISTANT_SHARE),
           side: 'left',
           chatWidth,
-          body: line,
+          body: (
+            <table.Client
+              key={WRITING_CLIENT}
+              module="./writing.tsx"
+              props={{ design, color: look.claude.color, chars: await read($, written), columns }}
+            />
+          ),
         })
       }
 

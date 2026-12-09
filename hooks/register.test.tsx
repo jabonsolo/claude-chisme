@@ -9,6 +9,8 @@ import { STYLE_NAMES, THEME_NAMES, isTheme, nextTheme, randomTheme, resolveLook,
 import { parseChat, pickStyle, pickTheme, styleList, themeList } from './register'
 import { logName } from './bubbles'
 import { holdText } from './hold'
+import { FRAME_MS, mergeRuns, nextWriting, writingFrame } from './writing-frames'
+import type { WritingDesign } from './writing-frames'
 import { measureText, splitSegments } from './segments'
 import { addStamp, isStamped, stampLabel } from './stamps'
 import { drawsLinks, linkify, shortUrl, shownText } from './links'
@@ -1132,16 +1134,68 @@ test('turn.step passes every chunk and the result on', async ($, on) => {
   expect(step.value).toEqual(RESULT)
 })
 
-test('while Claude writes, a typing bubble stands in for the spinner', async ($, on) => {
+test('while Claude writes, an animated typing bubble stands in for the spinner', async ($, on) => {
+  engineDraws(on)
+  const RESPONDING = { ...SPINNER, viewport: { columns: 100, rows: 40 }, props: { ...SPINNER.props, mode: 'responding' } } as const
+  const ui = await $.ui.mount(RESPONDING)
+
+  expect((await ui.find({ type: 'Client', key: 'writing' }))?.props.module).toBe('hooks/writing.tsx')
+  expect(await ui.find({ type: 'Text', text: /Claude/ })).toBeTruthy()
+  // dots: the first dot lifted, then the second one a frame later.
+  expect(await ui.find({ in: 'writing', type: 'Text', text: /^●$/ })).toBeTruthy()
+  await ui.advance(FRAME_MS)
+  expect((await ui.findAll({ in: 'writing', type: 'Text' })).map(t => t.text).join('')).toMatch(/^• ● •/)
+
+  // A click moves to the next design.
+  await ui.pointer({ type: 'up', x: 0, y: 0, button: 'left', in: 'writing' })
+  await ui.redraw()
+  expect(await ui.find({ in: 'writing', type: 'Text', text: /is writing/ })).toBeTruthy()
+  await ui.unmount()
+})
+
+test('/chat writing picks a design; plain keeps the engine line', async ($, on) => {
   on('ui.render', ($, e) => {
     const { Text } = $.ui.resolve(e)
     const props = e.props as { message: string | null }
 
     return <Text>{props.message ?? 'engine'}</Text>
   })
+  on('command.register', () => ({ value: { command: 'chat' } }))
+  mock.store(on)
 
-  const ui = await $.ui.mount({ ...SPINNER, viewport: { columns: 100, rows: 40 }, props: { ...SPINNER.props, mode: 'responding' } })
-  expect(await ui.find({ type: 'Text', text: /^writing$/ })).toBeTruthy()
-  expect(await ui.find({ type: 'Text', text: /Claude/ })).toBeTruthy()
-  await ui.unmount()
+  expect((await runChat($, 'writing')).text).toContain('**dots** (current)')
+  expect((await runChat($, 'writing quill')).text).toContain('Typing bubble: quill')
+  expect((await runChat($, 'writing wobbly')).text).toContain('No typing bubble design')
+
+  const RESPONDING = { ...SPINNER, viewport: { columns: 100, rows: 40 }, props: { ...SPINNER.props, mode: 'responding' } } as const
+  const quill = await $.ui.mount(RESPONDING)
+  expect(await quill.find({ in: 'writing', type: 'Text', text: /chars/ })).toBeTruthy()
+  await quill.unmount()
+
+  await runChat($, 'writing plain')
+  const plain = await $.ui.mount(RESPONDING)
+  expect(await plain.find({ type: 'Text', text: /^writing$/ })).toBeTruthy()
+  expect(await plain.find({ type: 'Client' })).toBeFalsy()
+  await plain.unmount()
+})
+
+test('typing designs draw their frames', () => {
+  const at = (design: WritingDesign, tick: number, chars = 0) =>
+    writingFrame({ design, tick, chars, columns: 30 }).map(line => line.map(run => run.text).join(''))
+
+  expect(at('dots', 0)).toEqual(['● • •   0s'])
+  expect(at('dots', 7)).toEqual(['• • ●   0s'])
+  expect(at('dots', 9)).toEqual(['• • •   1s'])
+  expect(at('shimmer', 4)[0]).toMatch(/^Claude is writing/)
+  expect(at('quill', 0, 0)[0]).toMatch(/^✎ ▸▱{15}  0 chars · 0s$/)
+  expect(at('quill', 1, 600)[0]).toMatch(/^✐ ▰{10}▹▱{5}  600 chars · 0s$/)
+  expect(at('quill', 1, 5000)[0]).toMatch(/^✐ ▰{16}  5\.0k chars/)
+  expect(at('ghost', 0, 0)).toHaveLength(1)
+  expect(at('ghost', 0, 170)).toHaveLength(3)
+  expect(at('ghost', 0, 10_000)).toHaveLength(6)
+  expect(nextWriting('plain')).toBe('dots')
+  expect(mergeRuns([{ text: 'a', tone: 'dim' }, { text: 'b', tone: 'dim' }, { text: 'c', tone: 'bright' }])).toEqual([
+    { text: 'ab', tone: 'dim' },
+    { text: 'c', tone: 'bright' },
+  ])
 })

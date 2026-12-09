@@ -16,7 +16,7 @@ A Claude Code mod that draws the terminal transcript as a messenger-style chat.
 - File changes: a finished Edit, Write or NotebookEdit folds into its diff chip behind a teal bar (`› ✎ …/hooks/register.tsx +12 −4`, `+40 new` for a new file); a click opens the diff, added lines green and removed ones red.
 - Notifications: a background task's notice and a slash command's output draw on the left, in line with the bubbles, behind a slate grey bar (`▌ Background command completed`). A notice is one line: what ran, then how it ended, dim, or amber for a non-zero exit or a failed task. A command's output keeps its markdown, and its code blocks are highlighted and numbered like Claude's. A failed command keeps the normal row.
 - Long messages fold after 15 lines, with `… +N lines (ctrl+o to see all)`.
-- While Claude writes a reply, a small "writing…" bubble stands in for the spinner; the text is held back and drawn straight into its bubble once the block is done, never streamed raw first. Otherwise the spinner reads "Claude is typing…" or "Claude is working…" (each theme has its own words).
+- While Claude writes a reply, an animated typing bubble stands in for the spinner (`/chat writing` lists the designs: dots, shimmer, quill, ghost, plain; a click on the bubble moves to the next); the text is held back and drawn straight into its bubble once the block is done, never streamed raw first. Otherwise the spinner reads "Claude is typing…" or "Claude is working…" (each theme has its own words).
 - Turn times: a turn's end time and length sit in the bottom-right corner of its last Claude bubble (`╰── 1:50 PM · 11s ─╯`), and the end-of-turn line goes. The times are kept with the conversation, so a resume brings them back. A turn with no time recorded (from before the mod loaded, or one ended by a reload of the mod) keeps a dim line under the bubble with its length, such as `16s`.
 
 ctrl+o (the full transcript) always shows Claude Code's own rows, unchanged. The mod changes only what is drawn: what the model reads and what the transcript stores stay the same, and it uses no tokens.
@@ -98,6 +98,7 @@ claude plugin test ~/.claude/mods/chat-bubbles
 
 - `hooks/register.tsx`: the hooks (bubbles, footer, spinner, held reply text, tool rows, system lines, `/chat`).
 - `hooks/hold.ts`: holds a reply's streamed text back until its block ends.
+- `hooks/writing.tsx`, `hooks/writing-frames.ts`: the typing bubble's animation and its designs' frames.
 - `hooks/settings.ts`: `/config` options and their defaults.
 - `hooks/themes.ts`: the themes and styles, and how they become the look rows draw with.
 - `hooks/bubbles.tsx`: draws a message in each bubble style.
