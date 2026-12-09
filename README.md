@@ -116,6 +116,15 @@ In `/config`, under chisme:
 
 Colors take hex or a Claude Code theme color name. The defaults are tuned for a dark terminal; on a light base, classic swaps any fill or color you left at its default for a light one, and a value you set stays as set.
 
+## chisme and claude-chat-bubbles
+
+[angeldelbiondo/claude-chat-bubbles](https://github.com/angeldelbiondo/claude-chat-bubbles) is a separate mod with a similar idea; chisme was called chat-bubbles before, so the names can mix up.
+
+- **claude-chat-bubbles:** a fork of Theme Studio: 441 themes and a theme studio, your bubble in a colour opposite the theme's accent, `/bubbles`, the terminal and the desktop app's Code tab.
+- **chisme:** terminal only: 8 themes, each with a dark and a light palette, bubble styles, a typing bubble, folded tool calls and diff chips, turn times, `/chisme` and its settings pane.
+
+Both redraw the same rows: run one at a time.
+
 ## Installing
 
 ```sh
