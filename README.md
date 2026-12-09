@@ -37,6 +37,8 @@ To run it from a copy of this folder instead, start Claude Code with `claude --p
 - The welcome logo dresses Claude as a charro: sombrero and bigote, each picked in /config (or none).
 - 8 themes, each with dark and light colours, and 6 bubble styles, switched from the `/chisme` pane.
 
+![Claude dressed as a charro in the welcome card: sombrero bordado with a tricolour band and a zapata bigote](docs/charro.png)
+
 <details>
 <summary>Everything it draws, in detail</summary>
 
