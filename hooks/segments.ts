@@ -90,8 +90,10 @@ export const measureText = (segments: Segment[]): string =>
 
       const art = segment.language === DIAGRAM_LANGUAGE ? diagramArt(segment.source, Number.POSITIVE_INFINITY) : null
 
+      // Blank lines as wide as the art in columns: its rows count code points,
+      // not columns, and a URL in them must not be measured cut.
       if (art !== null) {
-        return art.plain.map(line => `${' '.repeat(DIAGRAM_PADDING)}${line}`).join('\n')
+        return art.plain.map(() => ' '.repeat(art.width + DIAGRAM_PADDING)).join('\n')
       }
 
       const lines = segment.source.split('\n')

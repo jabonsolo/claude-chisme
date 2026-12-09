@@ -1814,11 +1814,32 @@ test('a Mermaid source is laid out once for every ask', () => {
   expect(diagramArt(FLOW, 80)).toBe(diagramArt(FLOW, 200))
 })
 
-test('a Mermaid block measures as its art and padding', () => {
-  const art = diagramArt(FLOW, Number.POSITIVE_INFINITY)
-  const measured = measureText(splitSegments(`\`\`\`mermaid\n${FLOW}\n\`\`\``))
+test('a Mermaid block measures as its art and padding, in columns', () => {
+  // Wide characters: the label row is fewer code units than columns.
+  const wide = 'graph LR\nA[日本語の手順] --> B[テスト]'
+  const art = diagramArt(wide, Number.POSITIVE_INFINITY)
+  const measured = measureText(splitSegments(`\`\`\`mermaid\n${wide}\n\`\`\``)).split('\n')
 
-  expect(measured.split('\n')).toEqual(art?.plain.map(line => `  ${line}`))
+  expect(measured).toHaveLength(art?.plain.length ?? -1)
+  expect(measured.every(line => line.length === (art?.width ?? 0) + 2)).toBe(true)
+})
+
+test('a Mermaid block with wide characters or a long URL still draws as a diagram', async ($, on) => {
+  engineDraws(on)
+
+  for (const source of [
+    'graph LR\nA[日本語の手順] --> B[テスト]',
+    'graph LR\nA[https://gitlab.com/eyeo/some/group/project/-/merge_requests/760/diffs] --> B[Done]',
+  ]) {
+    const ui = await $.ui.mount({
+      ...ASSISTANT,
+      viewport: { columns: 200, rows: 40 },
+      props: { text: `\`\`\`mermaid\n${source}\n\`\`\``, isFirstOfReply: true },
+    })
+
+    expect(await ui.find({ type: 'Code' })).toBeFalsy()
+    await ui.unmount()
+  }
 })
 
 test('diagram colours follow the theme on both bases', () => {
