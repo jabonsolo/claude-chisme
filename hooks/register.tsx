@@ -7,6 +7,7 @@ import { readSettings } from './settings'
 import { STYLE_KEY, THEME_KEY, WRITING_KEY } from './state'
 import type { Context } from './state'
 import { AUTO_STYLE, DEFAULT_THEME, isStyle, isTheme } from './themes'
+import { registerSystem } from './system'
 import { registerTools } from './tools'
 import { registerTyping } from './typing'
 import { DEFAULT_WRITING, isWritingDesign } from './writing-frames'
@@ -57,5 +58,6 @@ export const register: Register = (on, options) => {
   registerMessages(on, context)
   registerTools(on, context)
   registerTyping(on, context)
+  registerSystem(on, context)
   registerChatCommand(on, context)
 }

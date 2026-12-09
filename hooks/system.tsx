@@ -1,0 +1,187 @@
+import { atom, read } from 'claude-code'
+
+import { ASSISTANT_SHARE, AVATAR_COLUMNS, chatColumns } from './layout'
+import { BUBBLE_INSET } from './rows'
+import { lookOf } from './state'
+import type { Context, On, Table } from './state'
+import { toolSummary } from './summary'
+import type { BorderStyle, Look } from './themes'
+
+// Shared state: the same plugin and key name the same value in every file.
+const isOff = atom({ plugin: 'chat-bubbles', key: 'isOff' } as const, false)
+
+// The longest call summary a permission bubble shows; the engine's prompt has it all.
+const ASK_SUMMARY = 60
+// Columns the pill's caps and spaces take around its text.
+const PILL_INSET = 4
+
+/** What Claude says above a permission prompt: `May I use Bash · npm test?`. */
+export const askLine = (tool: string, input: unknown, plugin: string | undefined): string => {
+  const summary = toolSummary(input, ASK_SUMMARY)
+  const call = summary === '' ? tool : `${tool} · ${summary}`
+
+  return plugin === undefined ? `May I use ${call}?` : `May I use ${call} for ${plugin}?`
+}
+
+/** What Claude says above its question dialog. */
+export const questionLine = (questions: readonly unknown[]): string =>
+  questions.length > 1 ? `${questions.length} questions for you, below:` : 'A question for you, below:'
+
+/** The pill's text: the engine's hint without its parentheses. */
+export const pillText = (hint: string): string => hint.trim().replace(/^\((.*)\)$/, '$1')
+
+/** A small filled pill: half-block caps around dim text. */
+const pill = ({ Text }: Table, text: string, look: Look) => (
+  <Text wrap="truncate-end">
+    <Text color={look.codeBackground}>▐</Text>
+    <Text backgroundColor={look.codeBackground} dimColor>
+      {` ${text} `}
+    </Text>
+    <Text color={look.codeBackground}>▌</Text>
+  </Text>
+)
+
+// Corners and edges per border style: top-left, top-right, bottom-left, bottom-right, across, down.
+const EDGES: Record<BorderStyle, [string, string, string, string, string, string]> = {
+  round: ['╭', '╮', '╰', '╯', '─', '│'],
+  single: ['┌', '┐', '└', '┘', '─', '│'],
+  double: ['╔', '╗', '╚', '╝', '═', '║'],
+  bold: ['┏', '┓', '┗', '┛', '━', '┃'],
+  classic: ['+', '+', '+', '+', '-', '|'],
+  dashed: ['╭', '╮', '╰', '╯', '╌', '╎'],
+}
+
+const cut = (text: string, width: number): string => {
+  const chars = Array.from(text.trim().replace(/\s+/g, ' '))
+
+  return chars.length > width ? `${chars.slice(0, Math.max(0, width - 1)).join('')}…` : chars.join('')
+}
+
+/**
+ * The bubble Claude speaks from above a prompt the engine keeps, drawn as
+ * lines of text: a prompt's tree takes no width or overlay, so the border
+ * and the name in it are characters. It hugs its text up to `maxInner`.
+ */
+export const promptBubbleLines = (
+  name: string,
+  lines: readonly string[],
+  maxInner: number,
+  border: BorderStyle,
+): { top: string; rows: string[]; bottom: string; edge: string } => {
+  const [topLeft, topRight, bottomLeft, bottomRight, across, down] = EDGES[border]
+  const label = cut(name, maxInner)
+  const rows = lines.map(line => cut(line, maxInner))
+  const inner = Math.max(Array.from(label).length, ...rows.map(row => Array.from(row).length))
+
+  return {
+    top: `${topLeft}${label} ${across.repeat(inner + 1 - Array.from(label).length)}${topRight}`,
+    rows: rows.map(row => `${row}${' '.repeat(inner - Array.from(row).length)}`),
+    bottom: `${bottomLeft}${across.repeat(inner + 2)}${bottomRight}`,
+    edge: down,
+  }
+}
+
+const promptBubble = (
+  { Box, Text }: Table,
+  look: Look,
+  chatWidth: number,
+  line: string,
+  detail: string | undefined,
+) => {
+  const hasDetail = detail !== undefined && detail.trim() !== ''
+  const maxInner = Math.max(12, Math.floor((chatWidth - AVATAR_COLUMNS) * ASSISTANT_SHARE) - BUBBLE_INSET)
+  const drawn = promptBubbleLines(
+    `${look.claude.avatar} ${look.labels.claude}`,
+    hasDetail ? [line, detail] : [line],
+    maxInner,
+    look.border,
+  )
+  const color = look.claude.color
+
+  return (
+    <Box flexDirection="column" paddingLeft={AVATAR_COLUMNS + 1}>
+      <Text color={color}>{drawn.top}</Text>
+      {drawn.rows.map((row, index) => (
+        <Text>
+          <Text color={color}>{`${drawn.edge} `}</Text>
+          <Text dimColor={index > 0}>{row}</Text>
+          <Text color={color}>{` ${drawn.edge}`}</Text>
+        </Text>
+      ))}
+      <Text color={color}>{drawn.bottom}</Text>
+    </Box>
+  )
+}
+
+/** The rows around the chat: permission prompts, questions, progress hints and status notices. */
+export function registerSystem(on: On, { settings }: Context) {
+  // A permission prompt: Claude asks in a bubble, the engine keeps the consent below it.
+  on('ui.render', { component: 'Ask', surface: 'terminal' }, async ($, e, next) => {
+    if (await read($, isOff)) {
+      return next(e)
+    }
+
+    const table = $.ui.resolve(e)
+    const look = await lookOf($, settings)
+    const line = askLine(e.props.tool, e.props.input, e.props.plugin)
+
+    return (
+      <table.Box flexDirection="column">
+        {promptBubble(table, look, chatColumns(e.viewport?.columns, look.maxWidth), line, e.props.reason)}
+        {await next(e)}
+      </table.Box>
+    )
+  }).catch((_, e, next) => next(e))
+
+  // The AskUserQuestion dialog: Claude's bubble above it, the questions drawn by the engine.
+  on('ui.render', { component: 'AskUserQuestion', surface: 'terminal' }, async ($, e, next) => {
+    if (await read($, isOff)) {
+      return next(e)
+    }
+
+    const table = $.ui.resolve(e)
+    const look = await lookOf($, settings)
+
+    return (
+      <table.Box flexDirection="column">
+        {promptBubble(table, look, chatColumns(e.viewport?.columns, look.maxWidth), questionLine(e.props.questions), undefined)}
+        {await next(e)}
+      </table.Box>
+    )
+  }).catch((_, e, next) => next(e))
+
+  // The run-in-background hint under a running call, as a small pill.
+  on('ui.render', { component: 'ToolProgress', surface: 'terminal' }, async ($, e, next) => {
+    if (e.props.kind !== 'background_hint' || e.props.hint.trim() === '' || (await read($, isOff))) {
+      return next(e)
+    }
+
+    const table = $.ui.resolve(e)
+    const look = await lookOf($, settings)
+
+    return (
+      <table.Box paddingLeft={AVATAR_COLUMNS + 1}>{pill(table, pillText(e.props.hint), look)}</table.Box>
+    )
+  }).catch((_, e, next) => next(e))
+
+  // A status line under the logo, as a centred pill: the chat's "today" divider.
+  on('ui.render', { component: 'InfoNotice', surface: 'terminal' }, async ($, e, next) => {
+    if (e.props.text.trim() === '' || (await read($, isOff))) {
+      return next(e)
+    }
+
+    const table = $.ui.resolve(e)
+    const look = await lookOf($, settings)
+    const chatWidth = chatColumns(e.viewport?.columns, look.maxWidth)
+    const text = e.props.command === null ? e.props.text : `${e.props.text} ${e.props.command}`
+    const chars = Array.from(text.trim())
+    const room = Math.max(1, chatWidth - PILL_INSET)
+    const shown = chars.length > room ? `${chars.slice(0, room - 1).join('')}…` : chars.join('')
+
+    return (
+      <table.Box width={chatWidth} justifyContent="center">
+        {pill(table, shown, look)}
+      </table.Box>
+    )
+  }).catch((_, e, next) => next(e))
+}

@@ -13,6 +13,7 @@ import { FRAME_MS, mergeRuns, nextWriting, writingFrame } from './writing-frames
 import type { WritingDesign } from './writing-frames'
 import { measureText, splitSegments } from './segments'
 import { originView, viaLabel } from './origins'
+import { askLine, pillText, promptBubbleLines, questionLine } from './system'
 import { layoutTable } from './tables'
 import { addStamp, isStamped, stampLabel } from './stamps'
 import { drawsLinks, linkify, shortUrl, shownText } from './links'
@@ -1349,4 +1350,76 @@ test('a scheduled prompt draws as a notification', async ($, on) => {
   expect(await ui.find({ type: 'Text', text: /↻ scheduled/ })).toBeTruthy()
   expect(await ui.find({ type: 'Text', text: / · check the deploy$/ })).toBeTruthy()
   await ui.unmount()
+})
+
+const SYSTEM_ROW = { plugin: 'engine', surface: 'terminal', viewport: { columns: 100, rows: 40 } } as const
+
+test('prompt bubbles say what Claude asks', () => {
+  expect(askLine('Bash', { command: 'npm test' }, undefined)).toBe('May I use Bash · npm test?')
+  expect(askLine('WebFetch', {}, 'notes')).toBe('May I use WebFetch for notes?')
+  expect(questionLine([{}])).toBe('A question for you, below:')
+  expect(questionLine([{}, {}])).toBe('2 questions for you, below:')
+  expect(pillText('(ctrl+b to run in background)')).toBe('ctrl+b to run in background')
+})
+
+test('a permission prompt gets a Claude bubble above the engine prompt', async ($, on) => {
+  mock.env(on, { TERM_PROGRAM: 'ghostty' })
+  const ui = await $.ui.mount({
+    ...SYSTEM_ROW,
+    component: 'Ask',
+    requestId: 'site:ask:1',
+    props: { tool: 'Bash', input: { command: 'npm test' }, tool_use_id: 't1', reason: 'Runs the suite' },
+  })
+  const texts = (await ui.findAll({ type: 'Text' })).map(node => node.text)
+
+  expect(texts.some(text => text.trim() === 'May I use Bash · npm test?')).toBe(true)
+  expect(texts.some(text => text.trim() === 'Runs the suite')).toBe(true)
+  await ui.unmount()
+})
+
+test('a question dialog gets a Claude bubble above it', async ($, on) => {
+  mock.env(on, { TERM_PROGRAM: 'ghostty' })
+  const ui = await $.ui.mount({
+    ...SYSTEM_ROW,
+    component: 'AskUserQuestion',
+    requestId: 'q1',
+    props: { tool: 'AskUserQuestion', questions: [{ question: 'Which?' }] },
+  })
+  const texts = (await ui.findAll({ type: 'Text' })).map(node => node.text)
+
+  expect(texts.some(text => text.trim() === 'A question for you, below:')).toBe(true)
+  await ui.unmount()
+})
+
+test('the background hint draws as a pill, info notices too', async ($, on) => {
+  engineDraws(on)
+  const hint = await $.ui.mount({
+    ...SYSTEM_ROW,
+    component: 'ToolProgress',
+    requestId: 'p1',
+    props: { tool_use_id: 't1', kind: 'background_hint', hint: '(ctrl+b to run in background)' },
+  })
+
+  expect(await hint.find({ type: 'Text', text: ' ctrl+b to run in background ' })).toBeTruthy()
+  await hint.unmount()
+
+  const notice = await $.ui.mount({
+    ...SYSTEM_ROW,
+    component: 'InfoNotice',
+    requestId: 'n1',
+    props: { text: 'Using the team model', command: '/model' },
+  })
+
+  expect(await notice.find({ type: 'Text', text: ' Using the team model /model ' })).toBeTruthy()
+  await notice.unmount()
+})
+
+test('a prompt bubble is drawn as text, its name in the top border', () => {
+  expect(promptBubbleLines('✻ Claude', ['May I use Bash?'], 40, 'round')).toEqual({
+    top: '╭✻ Claude ────────╮',
+    rows: ['May I use Bash?'],
+    bottom: '╰─────────────────╯',
+    edge: '│',
+  })
+  expect(promptBubbleLines('✻ Claude', ['x'.repeat(50)], 20, 'single').rows[0]).toBe(`${'x'.repeat(19)}…`)
 })

@@ -220,7 +220,7 @@ export const segmentsBody = (
       return (
         <Box flexDirection="column" marginTop={index === 0 ? 0 : 1} marginBottom={isFollowedByText ? 1 : 0}>
           {layoutTable(segment.table, textWidth).map(line => (
-            <Text bold={line.isHeader} wrap="truncate-end">
+            <Text weight={line.isHeader ? 'bold' : undefined} wrap="truncate-end">
               {line.text === '' ? ' ' : line.text}
             </Text>
           ))}
