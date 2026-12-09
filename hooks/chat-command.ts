@@ -294,6 +294,8 @@ export function registerChatCommand(on: On, { settings }: Context) {
         title: 'chisme',
         focus: true,
         closeOnEscape: true,
+        // The terminal's own background, not Claude Code's theme fill, so the pane matches the transcript.
+        backgroundColor: 'transparent',
         columns: 44,
         rows: 18,
       })

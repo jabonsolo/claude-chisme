@@ -1694,7 +1694,7 @@ test('bare /chisme opens the settings pane, /chisme help prints the usage', asyn
 
   const result = await runChat($, '')
   expect(result.text).toMatch(/settings opened/)
-  expect(opened).toMatchObject([{ id: 'chisme', focus: true, closeOnEscape: true }])
+  expect(opened).toMatchObject([{ id: 'chisme', focus: true, closeOnEscape: true, backgroundColor: 'transparent' }])
   expect((await runChat($, 'help')).text).toMatch(/^Usage: \/chisme\. With no argument it opens the settings pane/)
   expect(opened).toHaveLength(1)
 })
