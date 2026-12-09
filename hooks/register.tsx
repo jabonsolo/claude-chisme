@@ -5,6 +5,7 @@ import { bubble } from './bubbles'
 import { diffChip, diffStat } from './diffstat'
 import { MAX_URL_LABEL, drawsLinks, linkify, shownText } from './links'
 import { foldText, formatClock, formatDuration } from './format'
+import { holdText } from './hold'
 import {
   ASSISTANT_SHARE,
   AVATAR_COLUMNS,
@@ -54,6 +55,10 @@ const USAGE = [
 // The store keys the chosen theme and bubble style are kept under, across sessions.
 const THEME_KEY = 'theme'
 const STYLE_KEY = 'style'
+// What the typing bubble says while a reply is written; the spinner adds `…`.
+export const WRITING = 'writing'
+// A long spinner line, to size the typing bubble so it does not grow as it counts.
+const WRITING_SAMPLE = '✻ writing… (1m 59s · ↓ 99.9k tokens)'
 
 const isOff = atom({ plugin: 'chat-bubbles', key: 'isOff' } as const, false)
 const stamps = atom({ plugin: 'chat-bubbles', key: 'stamps' } as const, {})
@@ -421,6 +426,18 @@ export const register: Register = (on, options) => {
     return next(e)
   })
 
+  // The main reply's text reaches the transcript a whole block at a time, so
+  // it draws straight into its bubble instead of streaming raw first.
+  on('turn.step', async function* ($, e, next) {
+    const stream = next(e)
+
+    if (e.agentId !== undefined || (await read($, isOff))) {
+      return yield* stream
+    }
+
+    return yield* holdText(stream)
+  })
+
   on('command.run', { command: 'chat' }, async ($, e) => {
     const wanted = parseChat(e.args)
 
@@ -650,9 +667,27 @@ export const register: Register = (on, options) => {
         return next(e)
       }
 
+      const look = await lookOf($, settings)
+
+      // The reply's text is held back (turn.step): a typing bubble stands in.
+      if (e.props.mode === 'responding') {
+        const table = $.ui.resolve(e)
+        const chatWidth = chatColumns(e.viewport?.columns, look.maxWidth)
+        const line = await next({ ...e, props: { ...e.props, message: WRITING } })
+
+        return bubble(table, {
+          look,
+          speaker: look.claude,
+          label: look.labels.claude,
+          width: bubbleWidth(WRITING_SAMPLE, look.labels.claude, chatWidth, ASSISTANT_SHARE),
+          side: 'left',
+          chatWidth,
+          body: line,
+        })
+      }
+
       const isWorking = e.props.mode === 'tool-use' || e.props.mode === 'tool-input'
-      const { spinner } = await lookOf($, settings)
-      const message = isWorking ? spinner.working : spinner.typing
+      const message = isWorking ? look.spinner.working : look.spinner.typing
 
       return next({ ...e, props: { ...e.props, message } })
     },

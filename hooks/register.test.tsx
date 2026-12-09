@@ -8,6 +8,7 @@ import { DEFAULTS, readSettings } from './settings'
 import { STYLE_NAMES, THEME_NAMES, isTheme, nextTheme, randomTheme, resolveLook, themeStyle } from './themes'
 import { parseChat, pickStyle, pickTheme, styleList, themeList } from './register'
 import { logName } from './bubbles'
+import { holdText } from './hold'
 import { measureText, splitSegments } from './segments'
 import { addStamp, isStamped, stampLabel } from './stamps'
 import { drawsLinks, linkify, shortUrl, shownText } from './links'
@@ -179,7 +180,7 @@ const SPINNER = {
   component: 'Spinner',
   requestId: 'main',
   surface: 'terminal',
-  props: { word: 'Baking', message: null, suffix: '…', mode: 'responding' },
+  props: { word: 'Baking', message: null, suffix: '…', mode: 'thinking' },
 } as const
 
 test('a finished tool call draws as one compact line', { options: { toolRows: 'compact' } }, async ($, on) => {
@@ -1060,5 +1061,87 @@ test('a style chosen in an earlier session comes back at start', async ($, on) =
 
   const ui = await $.ui.mount(USER)
   expect(await ui.find({ type: 'Text', text: /^▄+$/ })).toBeTruthy()
+  await ui.unmount()
+})
+
+test('reply text is held back until its block is over', async () => {
+  const log: string[] = []
+  const chunks = [
+    { kind: 'engine', id: 'e1' },
+    { kind: 'text', id: 't1' },
+    { kind: 'text', id: 't2' },
+    { kind: 'engine', id: 'e2' },
+    { kind: 'tool', id: 'u1' },
+    { kind: 'text', id: 't3' },
+  ]
+  async function* source() {
+    for (const chunk of chunks) {
+      log.push(`made ${chunk.id}`)
+      yield chunk
+    }
+  }
+
+  async function* withResult() {
+    yield* source()
+
+    return 'done'
+  }
+  const held = holdText(withResult())
+
+  let step = await held.next()
+
+  while (step.done !== true) {
+    log.push(`shown ${step.value.id}`)
+    step = await held.next()
+  }
+
+  expect(step.value).toBe('done')
+  expect(log).toEqual([
+    'made e1', 'shown e1',
+    'made t1', 'made t2', 'made e2', 'made u1',
+    'shown t1', 'shown t2', 'shown e2', 'shown u1',
+    'made t3', 'shown t3',
+  ])
+})
+
+test('turn.step passes every chunk and the result on', async ($, on) => {
+  const RESULT = {
+    turnId: 't', index: 0, answer: 'Hello', toolUses: [], stopReason: 'end_turn', usage: null,
+  } as const
+  on('turn.step', async function* () {
+    yield { kind: 'text', index: 0, text: 'Hel' } as const
+    yield { kind: 'text', index: 0, text: 'lo' } as const
+    yield { kind: 'stop', stopReason: 'end_turn', usage: null } as const
+
+    return RESULT
+  })
+
+  const stream = $.turn.step({ turnId: 't', index: 0, model: 'opus', messageCount: 1 })
+  const kinds: string[] = []
+
+  // The stream's last step carries the result (`stream.result` stays unset here).
+  let step = await stream.next()
+
+  while (step.done !== true) {
+    const chunk = step.value
+    kinds.push(chunk.kind === 'text' ? chunk.text : chunk.kind)
+    step = await stream.next()
+  }
+
+  expect(kinds).toEqual(['Hel', 'lo', 'stop'])
+  expect(step.value).toEqual(RESULT)
+})
+
+test('while Claude writes, a typing bubble stands in for the spinner', async ($, on) => {
+  on('ui.render', ($, e) => {
+    const { Text } = $.ui.resolve(e)
+    const props = e.props as { message: string | null }
+
+    return <Text>{props.message ?? 'engine'}</Text>
+  })
+
+  const ui = await $.ui.mount({ ...SPINNER, viewport: { columns: 100, rows: 40 }, props: { ...SPINNER.props, mode: 'responding' } })
+  expect(await ui.find({ type: 'Text', text: /^writing$/ })).toBeTruthy()
+  expect(await ui.find({ type: 'Text', text: /Claude/ })).toBeTruthy()
   await ui.unmount()
 })
