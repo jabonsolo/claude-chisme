@@ -13,7 +13,7 @@ import { FRAME_MS, mergeRuns, nextWriting, writingFrame } from './writing-frames
 import type { WritingDesign } from './writing-frames'
 import { measureText, splitSegments } from './segments'
 import { originView, viaLabel } from './origins'
-import { askLine, pillText, promptBubbleLines, questionLine } from './system'
+import { pillText, promptBubbleLines, questionLine } from './system'
 import { layoutTable } from './tables'
 import { addStamp, isStamped, stampLabel } from './stamps'
 import { drawsLinks, linkify, shortUrl, shownText } from './links'
@@ -1354,26 +1354,10 @@ test('a scheduled prompt draws as a notification', async ($, on) => {
 
 const SYSTEM_ROW = { plugin: 'engine', surface: 'terminal', viewport: { columns: 100, rows: 40 } } as const
 
-test('prompt bubbles say what Claude asks', () => {
-  expect(askLine('Bash', { command: 'npm test' }, undefined)).toBe('May I use Bash · npm test?')
-  expect(askLine('WebFetch', {}, 'notes')).toBe('May I use WebFetch for notes?')
+test('the question bubble says how many questions wait', () => {
   expect(questionLine([{}])).toBe('A question for you, below:')
   expect(questionLine([{}, {}])).toBe('2 questions for you, below:')
   expect(pillText('(ctrl+b to run in background)')).toBe('ctrl+b to run in background')
-})
-
-test('a permission prompt gets one Claude line above the engine prompt', async ($, on) => {
-  mock.env(on, { TERM_PROGRAM: 'ghostty' })
-  const ui = await $.ui.mount({
-    ...SYSTEM_ROW,
-    component: 'Ask',
-    requestId: 'site:ask:1',
-    props: { tool: 'Bash', input: { command: 'npm test' }, tool_use_id: 't1', reason: 'Runs the suite' },
-  })
-
-  expect(await ui.find({ type: 'Text', text: ' May I use Bash · npm test?' })).toBeTruthy()
-  expect(await ui.find({ type: 'Text', text: ' · Runs the suite' })).toBeTruthy()
-  await ui.unmount()
 })
 
 test('a question dialog gets a Claude bubble above it', async ($, on) => {

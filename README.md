@@ -19,7 +19,7 @@ It draws in the terminal only: the desktop, VS Code and mobile apps show the ses
 - Subagent hand-backs (the message a finished subagent sends back to Claude) draw nothing; ctrl+o shows them.
 - File changes: a finished Edit, Write or NotebookEdit folds into its diff chip behind a teal bar (`› ✎ …/hooks/register.tsx +12 −4`, `+40 new` for a new file); a click opens the diff, added lines green and removed ones red.
 - Notifications: a background task's notice and a slash command's output draw on the left, in line with the bubbles, behind a slate grey bar (`▌ Background command completed`). A notice is one line: what ran, then how it ended, dim, or amber for a non-zero exit or a failed task. A command's output keeps its markdown, and its code blocks are highlighted and numbered like Claude's. A failed command keeps the normal row.
-- Permission prompts and AskUserQuestion: a small Claude bubble (one line, for permission prompts) above Claude Code's own prompt says what is asked (`May I use Bash · npm test?`, with the reason when there is one); the prompt and its choices stay Claude Code's. In fullscreen, a permission prompt only has the rows the transcript leaves blank, so its line shows only while the screen has blank rows left.
+- AskUserQuestion: a small Claude bubble above Claude Code's own question dialog (`A question for you, below:`); the questions and choices stay Claude Code's.
 - The welcome logo sits in a Claude card, its name in the top border.
 - The run-in-background hint under a running call, and the status lines under the logo, draw as small filled pills.
 - Long messages fold after 15 lines, with `… +N lines (ctrl+o to see all)`.
@@ -108,7 +108,7 @@ claude plugin test .
 - `hooks/tools.tsx`: tool calls, their results and runs of them.
 - `hooks/typing.tsx`: the held reply text, the typing bubble and the spinner's words.
 - `hooks/chat-command.ts`: `/chat` and its subcommands.
-- `hooks/system.tsx`: the logo card, permission and question bubbles, the background hint and status pills.
+- `hooks/system.tsx`: the logo card, the question bubble, the background hint and status pills.
 - `hooks/origins.ts`: where a user-role message came from, and so where it is drawn.
 - `hooks/rows.tsx`: shared row pieces (notification bars, folds, output windows, reply text).
 - `hooks/state.ts`: shared types, store keys and the look rows draw with.

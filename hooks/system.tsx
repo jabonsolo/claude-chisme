@@ -5,23 +5,13 @@ import { ASSISTANT_SHARE, AVATAR_COLUMNS, chatColumns } from './layout'
 import { BUBBLE_INSET } from './rows'
 import { lookOf } from './state'
 import type { Context, On, Table } from './state'
-import { toolSummary } from './summary'
 import type { BorderStyle, Look } from './themes'
 
 // Shared state: the same plugin and key name the same value in every file.
 const isOff = atom({ plugin: 'chat-bubbles', key: 'isOff' } as const, false)
 
-// The longest call summary a permission bubble shows; the engine's prompt has it all.
-const ASK_SUMMARY = 60
 // Columns the pill's caps and spaces take around its text.
 const PILL_INSET = 4
-/** What Claude says above a permission prompt: `May I use Bash · npm test?`. */
-export const askLine = (tool: string, input: unknown, plugin: string | undefined): string => {
-  const summary = toolSummary(input, ASK_SUMMARY)
-  const call = summary === '' ? tool : `${tool} · ${summary}`
-
-  return plugin === undefined ? `May I use ${call}?` : `May I use ${call} for ${plugin}?`
-}
 
 /** What Claude says above its question dialog. */
 export const questionLine = (questions: readonly unknown[]): string =>
@@ -137,43 +127,8 @@ const logoCard = ({ Box, Text }: Table, look: Look, logo: RenderChildren) => (
   </Box>
 )
 
-/**
- * One line Claude says above a permission prompt: its name, then the ask,
- * the reason dim after it. A prompt's add-on rows are few, or none in a full
- * fullscreen view, so it takes the least room it can.
- */
-const promptLine = ({ Box, Text }: Table, look: Look, line: string, detail: string | undefined) => (
-  <Box paddingLeft={AVATAR_COLUMNS + 1}>
-    <Text wrap="truncate-end">
-      <Text color={look.claude.color} weight="bold">{`${look.claude.avatar} ${look.labels.claude}`}</Text>
-      {` ${line}`}
-      {detail === undefined || detail.trim() === '' ? null : (
-        <Text dimColor>{` · ${detail.trim().replace(/\s+/g, ' ')}`}</Text>
-      )}
-    </Text>
-  </Box>
-)
-
-/** The rows around the chat: permission prompts, questions, progress hints and status notices. */
+/** The rows around the chat: the logo, the question dialog, progress hints and status notices. */
 export function registerSystem(on: On, { settings }: Context) {
-  // A permission prompt: Claude asks in one line, the engine keeps the consent below it.
-  on('ui.render', { component: 'Ask', surface: 'terminal' }, async ($, e, next) => {
-    if (await read($, isOff)) {
-      return next(e)
-    }
-
-    const table = $.ui.resolve(e)
-    const look = await lookOf($, settings)
-    const line = askLine(e.props.tool, e.props.input, e.props.plugin)
-
-    return (
-      <table.Box flexDirection="column">
-        {promptLine(table, look, line, e.props.reason)}
-        {await next(e)}
-      </table.Box>
-    )
-  }).catch((_, e, next) => next(e))
-
   // The AskUserQuestion dialog: Claude's bubble above it, the questions drawn by the engine.
   on('ui.render', { component: 'AskUserQuestion', surface: 'terminal' }, async ($, e, next) => {
     if (await read($, isOff)) {
