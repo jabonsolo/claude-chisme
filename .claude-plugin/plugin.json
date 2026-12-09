@@ -1,6 +1,6 @@
 {
   "name": "chisme",
-  "version": "0.15.0",
+  "version": "0.15.1",
   "description": "Draws the terminal transcript as a messenger-style chat with speech bubbles, in switchable themes and bubble styles",
   "author": {
     "name": "Javier Cruz"
