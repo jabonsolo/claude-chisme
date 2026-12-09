@@ -50,7 +50,7 @@ ctrl+o (the full transcript) always shows Claude Code's own rows, unchanged. The
 
 A theme sets the bubbles' colours, fills, avatars and names, the border style, whether bubbles sit raised, the code, notice, tool, warning and diff colours, the spinner's words, and a bubble style of its own. Layout settings (side, width, folding, tool rows) stay as `/config` has them. The chosen theme is kept across sessions; rows redraw in it at once.
 
-![The same reply in six themes: classic, neon, sakura, frost, phosphor and irc](docs/themes.png)
+![The same reply in six themes: classic, neon, sakura, frost, phosphor and irc](docs/theme-grid.png)
 
 | Theme | Look | Style |
 | --- | --- | --- |
