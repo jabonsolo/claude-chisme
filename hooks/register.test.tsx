@@ -1610,6 +1610,16 @@ test('a long folder is cut, the art stays', async ($, on) => {
   await ui.unmount()
 })
 
+test('the card hugs its lines, not the terminal', async ($, on) => {
+  engineDraws(on)
+  const ui = await $.ui.mount(narrow(118))
+  const boxes = await ui.findAll({ type: 'Box', text: /Claude Code/ })
+
+  expect(boxes.some((box) => box.props.flexGrow !== undefined)).toBe(false)
+  expect(boxes.some((box) => box.props.width === 'Haiku 5.5 · Claude Team'.length)).toBe(true)
+  await ui.unmount()
+})
+
 test('a narrow terminal falls back to the engine logo', async ($, on) => {
   engineDraws(on)
   const ui = await $.ui.mount(narrow(30))
@@ -2157,7 +2167,10 @@ test('charro: clásico and fino', () => {
 
 test('charro: no sombrero and no bigote is Claude as Claude Code draws it', () => {
   expect(glyphs(charroArt('ninguno', 'ninguno'))).toEqual([' ▐▛███▜▌ ', '▝▜█████▛▘', '  ▘▘ ▝▝  '])
-  expect(charroArt('ninguno', 'ninguno').flat().filter(run => run.text.trim() !== '').every(run => run.color === '#d77757')).toBe(true)
+  expect(charroArt('ninguno', 'ninguno').flat().filter(run => run.text.trim() !== '').every(run => run.color === '#d77757' && [undefined, '#000000'].includes(run.backgroundColor))).toBe(true)
+  const head = charroArt('ninguno', 'ninguno')[0]!
+  expect(head.find(run => run.text === '▛')?.backgroundColor).toBe('#000000')
+  expect(head.find(run => run.text === '▜')?.backgroundColor).toBe('#000000')
 })
 
 test('charro: every sombrero goes with every bigote', () => {

@@ -140,12 +140,16 @@ const CLAUDE_ROWS = 3
 type WelcomeProps = { version: string; model: string; plan: string; cwd: string; agent: string | null }
 
 /** The info lines beside the logo, as the engine writes them: name and version, model and plan, then agent and folder. */
-const welcomeInfo = ({ Box, Text }: Table, props: WelcomeProps, hatRows: number) => {
+const welcomeInfo = ({ Box, Text }: Table, props: WelcomeProps, hatRows: number, room: number) => {
   const modelLine = [props.model, props.plan].filter((part) => part !== '').join(' · ')
   const placeLine = [props.agent === null ? '' : `@${props.agent}`, props.cwd].filter((part) => part !== '').join(' · ')
 
+  const nameLine = `Claude Code v${props.version}`
+  const widest = Math.max(...[nameLine, modelLine, placeLine].map((line) => Array.from(line).length))
+
+  // A fixed width keeps the card hugging its lines; the room left cuts a longer line.
   return (
-    <Box flexDirection="column" flexGrow={1} flexShrink={1} marginTop={hatRows}>
+    <Box flexDirection="column" flexShrink={0} width={Math.min(widest, room)} marginTop={hatRows}>
       <Text wrap="truncate-end">
         <Text weight="bold">Claude Code</Text>
         <Text dimColor>{` v${props.version}`}</Text>
@@ -222,7 +226,7 @@ export function registerSystem(on: On, { settings }: Context) {
           ))}
         </Box>
         <Box width={LOGO_GAP} flexShrink={0} />
-        {welcomeInfo(table, e.props, art.length - CLAUDE_ROWS)}
+        {welcomeInfo(table, e.props, art.length - CLAUDE_ROWS, columns - CARD_INSET - artWidth(art) - LOGO_GAP)}
       </Box>
     )
 

@@ -21,7 +21,14 @@ const COLOURS = {
   red: '#ce1126',
   bigote: '#462819',
   gold: '#d4a72c',
+  eye: '#000000',
 } as const
+
+// Claude's two eyes: the blank quadrants of the head row's ▛ and ▜, painted black as Claude Code does.
+const EYES: Point[] = [
+  [5, 1],
+  [12, 1],
+]
 
 const FRAME_WIDTH = 26
 const CLAUDE_X = 4
@@ -148,6 +155,8 @@ const decodeClaude = (): Pixels => {
     })
   })
 
+  paint(grid, EYES, COLOURS.eye)
+
   return grid
 }
 
@@ -186,7 +195,9 @@ const encodeCell = (quad: (string | undefined)[], row: number, col: number): Cel
     throw new Error(`charro: cell ${row},${col} needs 3 colours`)
   }
 
-  const front = quad[2] ?? quad[3] ?? colours[0]!
+  // An eye is always the background, so the orange stays the glyph.
+  const bottom = quad[2] ?? quad[3] ?? colours[0]!
+  const front = bottom === COLOURS.eye ? (colours.find(colour => colour !== COLOURS.eye) ?? bottom) : bottom
   const mask = QUADRANT_BITS.reduce((sum, [bit], i) => (quad[i] === front ? sum + bit : sum), 0)
   const back = colours.find(colour => colour !== front)
 
