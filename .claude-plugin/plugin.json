@@ -2,6 +2,10 @@
   "name": "chat-bubbles",
   "version": "0.12.0",
   "description": "Draws the terminal transcript as a messenger-style chat with speech bubbles, in switchable themes and bubble styles",
+  "author": {
+    "name": "Javier Cruz"
+  },
+  "license": "MIT",
   "types": "./types/index.d.ts",
   "userConfig": {
     "userSide": {

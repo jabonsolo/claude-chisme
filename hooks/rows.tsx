@@ -6,6 +6,7 @@ import { AVATAR_COLUMNS } from './layout'
 import type { Segment } from './segments'
 import type { Dollar, Table } from './state'
 import type { Look } from './themes'
+import { layoutTable } from './tables'
 import { windowOf } from './window'
 import type { CallView, Outcome } from './window'
 
@@ -199,7 +200,7 @@ export const urlLabelMax = (
  * background; bare URLs cut to `maxLabel`, or left whole when it is null.
  */
 export const segmentsBody = (
-  { Box, Code, Markdown }: Table,
+  { Box, Code, Markdown, Text }: Table,
   segments: Segment[],
   codeBackground: string,
   textWidth: number,
@@ -214,6 +215,19 @@ export const segmentsBody = (
     }
 
     const isFollowedByText = segments[index + 1]?.kind === 'markdown'
+
+    if (segment.kind === 'table') {
+      return (
+        <Box flexDirection="column" marginTop={index === 0 ? 0 : 1} marginBottom={isFollowedByText ? 1 : 0}>
+          {layoutTable(segment.table, textWidth).map(line => (
+            <Text bold={line.isHeader} wrap="truncate-end">
+              {line.text === '' ? ' ' : line.text}
+            </Text>
+          ))}
+        </Box>
+      )
+    }
+
 
     return (
       <Box

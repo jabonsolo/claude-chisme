@@ -1,6 +1,10 @@
+import { readTable, tableMeasure } from './tables'
+import type { TableData } from './tables'
+
 export type Segment =
   | { kind: 'markdown'; text: string }
   | { kind: 'code'; language: string; source: string }
+  | { kind: 'table'; table: TableData }
 
 // A top-level fence: up to three spaces, then ``` or ~~~ and an optional language.
 const FENCE_OPEN = /^ {0,3}(`{3,}|~{3,})\s*([^\s`]*)/
@@ -14,7 +18,7 @@ const isFenceClose = (line: string, fence: string): boolean => {
   return isSameChar && /^(`{3,}|~{3,})$/.test(trimmed) && trimmed.length >= fence.length
 }
 
-/** Splits a reply into markdown runs and top-level fenced code blocks. */
+/** Splits a reply into markdown runs, top-level fenced code blocks and tables. */
 export const splitSegments = (text: string): Segment[] => {
   const segments: Segment[] = []
   const lines = text.split('\n')
@@ -36,6 +40,16 @@ export const splitSegments = (text: string): Segment[] => {
     const open = FENCE_OPEN.exec(line)
 
     if (open === null) {
+      // A table is laid out to the bubble's width: the markdown renderer would use the terminal's.
+      const found = readTable(lines, index)
+
+      if (found !== null) {
+        flushMarkdown()
+        segments.push({ kind: 'table', table: found.table })
+        index = found.end
+        continue
+      }
+
       markdown.push(line)
       index += 1
       continue
@@ -67,6 +81,10 @@ export const measureText = (segments: Segment[]): string =>
     .map(segment => {
       if (segment.kind === 'markdown') {
         return segment.text
+      }
+
+      if (segment.kind === 'table') {
+        return tableMeasure(segment.table)
       }
 
       const lines = segment.source.split('\n')

@@ -12,6 +12,7 @@ import { holdText, holdsText } from './hold'
 import { FRAME_MS, mergeRuns, nextWriting, writingFrame } from './writing-frames'
 import type { WritingDesign } from './writing-frames'
 import { measureText, splitSegments } from './segments'
+import { layoutTable } from './tables'
 import { addStamp, isStamped, stampLabel } from './stamps'
 import { drawsLinks, linkify, shortUrl, shownText } from './links'
 import { groupSummary, toolSummary } from './summary'
@@ -1243,5 +1244,72 @@ test('with an app attached the spinner keeps its words, no typing bubble', async
   const ui = await $.ui.mount({ ...SPINNER, viewport: { columns: 100, rows: 40 }, props: { ...SPINNER.props, mode: 'responding' } })
   expect(await ui.find({ type: 'Client' })).toBeFalsy()
   expect(await ui.find({ type: 'Text', text: /Claude is typing/ })).toBeTruthy()
+  await ui.unmount()
+})
+
+const TABLE_REPLY = [
+  'Tools:',
+  '',
+  '| Tool | Purpose | Notes |',
+  '|---|:-:|--:|',
+  '| Hammer | Drives **nails** into wood and other materials | Pick the `weight` |',
+  '| Level | Checks a [surface](https://x.io) | Digital ones read angles |',
+  '',
+  'Done.',
+].join('\n')
+
+test('a table becomes its own segment, cells as plain text', () => {
+  const segments = splitSegments(TABLE_REPLY)
+
+  expect(segments.map(segment => segment.kind)).toEqual(['markdown', 'table', 'markdown'])
+  expect(segments[1]).toEqual({
+    kind: 'table',
+    table: {
+      header: ['Tool', 'Purpose', 'Notes'],
+      align: ['left', 'center', 'right'],
+      rows: [
+        ['Hammer', 'Drives nails into wood and other materials', 'Pick the weight'],
+        ['Level', 'Checks a surface', 'Digital ones read angles'],
+      ],
+    },
+  })
+  expect(splitSegments('a | b\nno delimiter')).toEqual([{ kind: 'markdown', text: 'a | b\nno delimiter' }])
+})
+
+test('a table is laid out to fit its width, cells wrapped', () => {
+  const [, segment] = splitSegments(TABLE_REPLY)
+  const table = segment?.kind === 'table' ? segment.table : { header: [], align: [], rows: [] }
+  const lines = layoutTable(table, 40)
+
+  expect(lines.every(line => Array.from(line.text).length <= 40)).toBe(true)
+  expect(lines[0]?.text.startsWith('┌')).toBe(true)
+  expect(lines.at(-1)?.text.startsWith('└')).toBe(true)
+  expect(lines.filter(line => line.isHeader).map(line => line.text.includes('Tool'))).toContain(true)
+  expect(lines.map(line => line.text).join('\n')).toContain('materials')
+})
+
+test('a table too wide for any column layout draws as a list', () => {
+  const [, segment] = splitSegments(TABLE_REPLY)
+  const table = segment?.kind === 'table' ? segment.table : { header: [], align: [], rows: [] }
+  const lines = layoutTable(table, 14)
+
+  expect(lines[0]).toEqual({ text: 'Hammer', isHeader: true })
+  expect(lines[1]?.text.startsWith('• Purpose:')).toBe(true)
+  expect(lines.every(line => Array.from(line.text).length <= 14)).toBe(true)
+})
+
+test('a reply table stays inside its bubble', async ($, on) => {
+  engineDraws(on)
+  const wide = [
+    '| Tool | Purpose | Notes | Example |',
+    '|---|---|---|---|',
+    `| Hammer | ${'drives nails '.repeat(6)}| ${'pick weight '.repeat(6)}| ${'floor boards '.repeat(6)}|`,
+  ].join('\n')
+  const ui = await $.ui.mount({ ...ASSISTANT, viewport: { columns: 90, rows: 40 }, props: { text: wide, isFirstOfReply: true } })
+  const rows = (await ui.findAll({ type: 'Text' })).map(node => node.text)
+  const tableRows = rows.filter(text => /^[┌│├└]/.test(text))
+
+  expect(tableRows.length).toBeGreaterThan(4)
+  expect(Math.max(...tableRows.map(text => Array.from(text).length))).toBeLessThanOrEqual(90 - 2 - 4)
   await ui.unmount()
 })

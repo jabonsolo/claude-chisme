@@ -110,7 +110,8 @@ claude plugin test .
 - `hooks/settings.ts`: `/config` options and their defaults.
 - `hooks/themes.ts`: the themes and styles, and how they become the look rows draw with.
 - `hooks/bubbles.tsx`: draws a message in each bubble style.
-- `hooks/segments.ts`: splits a reply into text and fenced code.
+- `hooks/segments.ts`: splits a reply into text, fenced code and tables.
+- `hooks/tables.ts`: lays a markdown table out to its bubble's width, as a list where its columns cannot fit.
 - `hooks/layout.ts`, `hooks/format.ts`, `hooks/summary.ts`: widths, times, folding and tool-row summaries.
 - `hooks/diffstat.ts`: diff chips for compact tool rows.
 - `hooks/links.ts`: turns bare URLs into links and cuts long ones to fit.
