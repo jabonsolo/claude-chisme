@@ -2,23 +2,42 @@
 
 A Claude Code mod that draws the terminal transcript as a messenger-style chat (chisme: Mexican Spanish for gossip).
 
-It draws in the terminal only: the desktop, VS Code and mobile apps show the session as usual.
+Long sessions read like a conversation: your prompts and Claude's replies are bubbles, finished tool calls fold out of the way, and diffs, code, tables and diagrams are drawn inside the reply.
 
 ![A prompt bubble and Claude's reply, with highlighted code and a fitted table](docs/chat.png)
 
 | A file change, its diff opened | The typing bubble |
 | --- | --- |
 | ![A diff chip opened under a prompt](docs/diff.png) | ![The typing bubble while Claude writes](docs/typing.png) |
+| **A Mermaid block drawn as its diagram** | **The settings pane, on a light base** |
+| ![A reply with a CI pipeline flowchart drawn in box-drawing characters](docs/mermaid.png) | ![The /chisme settings pane beside the transcript, with a sample prompt and reply in light colours](docs/pane-light.png) |
 
-| A Mermaid block drawn as its diagram |
-| --- |
-| ![A reply with a CI pipeline flowchart drawn in box-drawing characters](docs/mermaid.png) |
+## Installing
 
-| The settings pane, on a light base |
-| --- |
-| ![The /chisme settings pane beside the transcript, with a sample prompt and reply in light colours](docs/pane-light.png) |
+```sh
+claude plugin marketplace add jabonsolo/claude-chisme
+claude plugin install chisme@jabonsolo-mods
+```
 
-## What it does
+Then restart Claude Code, and run `/chisme` to pick a theme. Tested on Claude Code 2.1.340, macOS.
+
+`/chisme off` turns it off for the session; uninstall it from `/plugin`.
+
+Mods run with your permissions, outside any sandbox: read the code before you install it. An organization that allows only managed mods blocks it.
+
+To run it from a copy of this folder instead, start Claude Code with `claude --plugin-dir <folder>`, or list the folder in `CLAUDE_CODE_PLUGIN_DIRS`. Running sessions pick up edits to the folder when a turn ends.
+
+## Highlights
+
+- Your prompts on the right, Claude's replies on the left, each in a bubble with its name; messages from teammates, your phone or Slack say where they came from.
+- Finished tool calls fold away; a failed one folds into a single line you can open. ctrl+o still shows everything.
+- File edits become a diff chip (`› ✎ …/hooks/register.tsx +12 −4`); a click opens the diff.
+- Code highlighted with line numbers, tables fitted to the bubble, Mermaid blocks drawn as diagrams.
+- An animated typing bubble while Claude writes, and each turn's time in the corner of its last bubble.
+- 8 themes, each with dark and light colours, and 6 bubble styles, switched from the `/chisme` pane.
+
+<details>
+<summary>Everything it draws, in detail</summary>
 
 - Every bubble carries its label in its top border, card style, right after the corner: avatar and name in the speaker's colour, bold, then the border (`╭✻ Claude ───╮`). A name too long for the bubble is cut with `…`. The two columns beside the bubble stay blank.
 - Each bubble sits raised: a one-cell edge below it and on its outer side (left for Claude and agents, right for your own bubbles when they sit right), in the bubble's own fill.
@@ -42,6 +61,26 @@ It draws in the terminal only: the desktop, VS Code and mobile apps show the ses
 - Turn times: a turn's end time and length sit in the bottom-right corner of its last Claude bubble (`╰── 1:50 PM · 11s ─╯`), and the end-of-turn line goes. The times are kept with the conversation, so a resume brings them back. A turn with no time recorded (from before the mod loaded, or one ended by a reload of the mod) keeps a dim line under the bubble with its length, such as `16s`.
 
 ctrl+o (the full transcript) always shows Claude Code's own rows, unchanged. The mod changes what is drawn, and when a reply's text appears in the terminal: what the model reads and what the transcript stores stay the same, and it uses no tokens.
+
+</details>
+
+## What it touches
+
+`claude plugin validate` lists what the mod calls; in short:
+
+- No network calls, no processes and no file writes.
+- Reads Claude Code's theme setting, to pick dark or light colours, and the `TERM_PROGRAM` and `FORCE_HYPERLINK` variables, to decide how links are drawn.
+- Saves your choices (theme, bubble style, base, typing design) in the plugin store, and keeps turn times with the conversation so a resume brings them back.
+- Registers `/chisme`, opens its settings pane and shows toasts.
+
+It changes only what the terminal draws: what the model reads and what the transcript stores stay the same, and it uses no tokens.
+
+## Limitations
+
+- Terminal only: the desktop, VS Code and mobile apps show the session as usual.
+- While Claude writes, a reply's text is held back and drawn into its bubble once the block is done, so it doesn't stream in the terminal. With an app attached (desktop, VS Code, a phone) replies stream as usual.
+- Outside fullscreen mode, rows already printed may keep their old look after a change; new rows follow it.
+- Run one mod that redraws the transcript at a time: two of them draw over the same rows. chisme was called chat-bubbles before; it is not [angeldelbiondo/claude-chat-bubbles](https://github.com/angeldelbiondo/claude-chat-bubbles).
 
 ## Command
 
@@ -105,8 +144,6 @@ The shape a message is drawn in, apart from its colours. `/chisme style auto` (t
 
 Themes and styles live in `hooks/themes.ts`: add a theme to `PALETTES` and it shows in the list. The shapes are drawn in `hooks/bubbles.tsx`.
 
-Outside fullscreen mode, rows already printed may keep their old look; new rows follow the setting.
-
 ## Settings
 
 In `/config`, under chisme:
@@ -125,63 +162,10 @@ In `/config`, under chisme:
 
 Colors take hex or a Claude Code theme color name. The defaults are tuned for a dark terminal; on a light base, classic swaps any fill or color you left at its default for a light one, and a value you set stays as set.
 
-## chisme and claude-chat-bubbles
+## Contributing
 
-[angeldelbiondo/claude-chat-bubbles](https://github.com/angeldelbiondo/claude-chat-bubbles) is a separate mod with a similar idea; chisme was called chat-bubbles before, so the names can mix up.
+How the code is laid out, and how to test it: [CONTRIBUTING.md](CONTRIBUTING.md).
 
-- **claude-chat-bubbles:** a fork of Theme Studio: 441 themes and a theme studio, your bubble in a colour opposite the theme's accent, `/bubbles`, the terminal and the desktop app's Code tab.
-- **chisme:** terminal only: 8 themes, each with a dark and a light palette, bubble styles, a typing bubble, folded tool calls and diff chips, turn times, `/chisme` and its settings pane.
+## License
 
-Both redraw the same rows: run one at a time.
-
-## Installing
-
-```sh
-claude plugin marketplace add jabonsolo/claude-chisme
-claude plugin install chisme@jabonsolo-mods
-```
-
-Then restart Claude Code. `/chisme off` turns it off for the session; uninstall it from `/plugin`.
-
-Mods run with your permissions, outside any sandbox: read the code before you install it. An organization that allows only managed mods blocks it.
-
-To run it from a copy of this folder instead, start Claude Code with `claude --plugin-dir <folder>`, or list the folder in `CLAUDE_CODE_PLUGIN_DIRS`. Running sessions pick up edits to the folder when a turn ends.
-
-## Developing
-
-From this folder:
-
-```sh
-claude plugin validate .
-claude plugin test .
-```
-
-- `hooks/register.tsx`: loads the settings and the stored choices, then registers each part.
-- `hooks/messages.tsx`: your prompts, Claude's replies, notices, command output and turn times.
-- `hooks/tools.tsx`: tool calls, their results and runs of them.
-- `hooks/typing.tsx`: the held reply text, the typing bubble and the spinner's words.
-- `hooks/chat-command.ts`: `/chisme` and its subcommands, and `applyChoice`, the one path a subcommand and the pane both set a choice through.
-- `hooks/pane.tsx`: the settings pane, its rows, keys and sample.
-- `hooks/system.tsx`: the logo card, the question bubble, the background hint and status pills.
-- `hooks/origins.ts`: where a user-role message came from, and so where it is drawn.
-- `hooks/rows.tsx`: shared row pieces (notification bars, folds, output windows, reply text).
-- `hooks/state.ts`: shared types, store keys and the look rows draw with.
-- `hooks/hold.ts`: holds a reply's streamed text back until its block ends.
-- `hooks/writing.tsx`, `hooks/writing-frames.ts`: the typing bubble's animation and its designs' frames.
-- `hooks/settings.ts`: `/config` options and their defaults.
-- `hooks/themes.ts`: the themes (each with dark and light colours) and styles, and how they become the look rows draw with.
-- `hooks/base.ts`: reads Claude Code's theme and follows its changes, to pick the dark or light colours.
-- `hooks/bubbles.tsx`: draws a message in each bubble style.
-- `hooks/diagrams.ts`: Mermaid blocks drawn as art, and their colours from the theme.
-- `vendor/lovely-mermaid/`: the Mermaid renderer, [lovely-mermaid](https://github.com/xl0/lovely-mermaid) (Apache-2.0), vendored unmodified.
-- `hooks/segments.ts`: splits a reply into text, fenced code and tables.
-- `hooks/tables.ts`: lays a markdown table out to its bubble's width, as a list where its columns cannot fit.
-- `hooks/layout.ts`, `hooks/format.ts`, `hooks/summary.ts`: widths, times, folding and tool-row summaries.
-- `hooks/diffstat.ts`: diff chips for compact tool rows.
-- `hooks/links.ts`: turns bare URLs into links and cuts long ones to fit.
-- `hooks/window.ts`: the text and paging of a call's output window.
-- `hooks/stamps.ts`: turn times kept per reply and matched to the end-of-turn line.
-- `types/index.d.ts`: the `$.state` contract (the `/chisme` on/off flag, the theme, bubble style, base and typing design, the turn times, the settings pane's highlighted row, the opened folds, where each output window is paged to, how much of a reply is written, and the prompts that came from your phone).
-- `.claude-plugin/types/` is written by Claude Code on each load and is not tracked.
-
-A file that reads or writes shared state declares the atoms it uses itself (the same plugin and key name the same value), and a helper that takes `$` from another file is a function declaration: Claude Code's load-time scan follows `$` and state only that way.
+[MIT](LICENSE). The vendored Mermaid renderer, [lovely-mermaid](https://github.com/xl0/lovely-mermaid), is Apache-2.0.
