@@ -27,6 +27,8 @@ declare module 'claude-code' {
       written: number
       /** Prompts that came over the Remote Control bridge, newest last, to label their rows. */
       remote: string[]
+      /** Subagent hand-back reports, whitespace collapsed, newest last, to hide their rows. */
+      handbacks: string[]
     }
   }
 }

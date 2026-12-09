@@ -13,7 +13,7 @@ import { holdText, holdsText } from './hold'
 import { FRAME_MS, mergeRuns, nextWriting, writingFrame } from './writing-frames'
 import type { WritingDesign } from './writing-frames'
 import { measureText, splitSegments } from './segments'
-import { originView, viaLabel } from './origins'
+import { addHandback, handbackReport, isHandbackText, originView, viaLabel } from './origins'
 import { pillText, promptBubbleLines, questionLine } from './system'
 import { layoutTable } from './tables'
 import { addStamp, isStamped, stampLabel } from './stamps'
@@ -820,19 +820,60 @@ test('in a terminal that drops links a URL is drawn whole', async ($, on) => {
   await ui.unmount()
 })
 
-test('a subagent hand-back draws nothing', async ($, on) => {
+// A hand-back as the engine frames it at prompt.submit: the report indented, then the closing tag.
+const HANDBACK_TEXT = [
+  'Another Claude session sent a message:',
+  '<agent-message from="a08c4850154c180d6">',
+  '[Subagent hand-back] The text below is the final report of a subagent this session delegated to. The report follows:',
+  '  Verdict: approve.',
+  '  Two nits, both optional.',
+  '</agent-message>',
+  '',
+  'That "other Claude session" is a subagent.',
+].join('\n')
+
+test('a hand-back report is read from its framing, and matched with whitespace collapsed', () => {
+  expect(handbackReport(HANDBACK_TEXT)).toBe('Verdict: approve. Two nits, both optional.')
+  expect(handbackReport('Another Claude session sent a message: the deploy finished.')).toBeNull()
+
+  const held = addHandback([], 'Verdict: approve. Two nits, both optional.')
+  expect(isHandbackText(held, 'Verdict: approve.\nTwo nits, both optional.\n')).toBe(true)
+  expect(isHandbackText(held, 'Verdict: approve.')).toBe(false)
+  expect(addHandback(Array.from({ length: 50 }, (_, i) => `r${i}`), 'new')).toHaveLength(50)
+})
+
+test('a subagent hand-back recorded at submit draws nothing', async ($, on) => {
+  engineDraws(on)
+  on('prompt.submit', ($, e) => ({ text: e.text }))
+  await $.prompt.submit({ text: HANDBACK_TEXT, wait: false, origin: { kind: 'peer' } })
+
+  const ui = await $.ui.mount({
+    ...USER,
+    props: {
+      ...USER.props,
+      text: 'Verdict: approve.\nTwo nits, both optional.',
+      origin: { kind: 'peer' },
+      from: { name: 'general-purpose' },
+    },
+  })
+
+  expect(await ui.findAll({ type: 'Text' })).toHaveLength(0)
+  await ui.unmount()
+})
+
+test('a message from another session draws as a bubble under its name', async ($, on) => {
   engineDraws(on)
   const ui = await $.ui.mount({
     ...USER,
     props: {
       ...USER.props,
-      text: 'Verdict: approve.',
+      text: 'The deploy finished, you can merge.',
       origin: { kind: 'peer' },
-      from: { name: 'a6ec91c05a3f131a8' },
+      from: { name: 'api-work' },
     },
   })
 
-  expect(await ui.findAll({ type: 'Text' })).toHaveLength(0)
+  expect(await ui.find({ type: 'Text', text: /^◆ api-work · session $/ })).toBeTruthy()
   await ui.unmount()
 })
 
@@ -1331,7 +1372,9 @@ test('each message source finds its place', () => {
   expect(originView({ kind: 'channel', server: 'slack' }, undefined)).toEqual({ place: 'other', name: 'slack', via: null })
   expect(originView({ kind: 'coordinator' }, undefined)).toEqual({ place: 'other', name: 'coordinator', via: null })
   expect(originView({ kind: 'peer-send-message' }, { name: 'api-work' })).toEqual({ place: 'other', name: 'api-work', via: 'session' })
-  expect(originView({ kind: 'peer' }, undefined)).toEqual({ place: 'hidden' })
+  expect(originView({ kind: 'peer' }, { name: 'general-purpose' }, true)).toEqual({ place: 'hidden' })
+  expect(originView({ kind: 'peer' }, { name: 'api-work' })).toEqual({ place: 'other', name: 'api-work', via: 'session' })
+  expect(originView({ kind: 'peer' }, undefined)).toEqual({ place: 'other', name: 'session', via: null })
   expect(originView({ kind: 'unclassified' }, undefined)).toEqual({ place: 'engine' })
   expect(viaLabel('You', 'remote')).toBe('You · remote')
 })

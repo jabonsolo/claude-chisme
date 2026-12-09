@@ -24,8 +24,16 @@ const SENDER_OF: Partial<Record<PromptOrigin['kind'], string>> = {
   'observer-activity': 'activity',
 }
 
-/** Where a user-role row goes, from its origin and its sender, when the row names one. */
-export const originView = (origin: PromptOrigin, from: { name: string } | undefined): OriginView => {
+/**
+ * Where a user-role row goes, from its origin, its sender when the row names
+ * one, and whether its text is a recorded subagent hand-back (a `peer` row
+ * either way: the row itself can't tell a hand-back from a session's message).
+ */
+export const originView = (
+  origin: PromptOrigin,
+  from: { name: string } | undefined,
+  isHandback = false,
+): OriginView => {
   switch (origin.kind) {
     case 'composer':
     case 'sdk':
@@ -44,9 +52,16 @@ export const originView = (origin: PromptOrigin, from: { name: string } | undefi
       return { place: 'notice', prefix: null }
     case 'scheduled-trigger':
       return { place: 'notice', prefix: '↻ scheduled' }
-    // A subagent's hand-back is Claude's own bookkeeping, not the conversation.
+    // Another Claude session's message, or a subagent's hand-back: that one is
+    // Claude's own bookkeeping, not the conversation.
     case 'peer':
-      return { place: 'hidden' }
+      if (isHandback) {
+        return { place: 'hidden' }
+      }
+
+      return from === undefined
+        ? { place: 'other', name: 'session', via: null }
+        : { place: 'other', name: from.name, via: 'session' }
     case 'channel':
       return { place: 'other', name: from?.name ?? origin.server, via: from === undefined ? null : origin.server }
     case 'unclassified':
@@ -76,3 +91,35 @@ export const addRemote = (held: readonly string[], text: string): string[] =>
 
 /** Whether a row's text is a prompt that came over the Remote Control bridge. */
 export const isRemoteText = (held: readonly string[], text: string): boolean => held.includes(text.trim())
+
+// Hand-backs remembered for matching their rows; older ones have long been drawn.
+const MAX_HANDBACKS = 50
+const HANDBACK = '[Subagent hand-back]'
+const REPORT_START = 'The report follows:'
+const REPORT_END = '</agent-message>'
+
+const collapse = (text: string): string => text.replace(/\s+/g, ' ').trim()
+
+/**
+ * The report a subagent's hand-back carries, whitespace collapsed, from the
+ * text `prompt.submit` sees (the engine's framing around it); null for any
+ * other message. The row shows the report alone, its lines unindented.
+ */
+export const handbackReport = (text: string): string | null => {
+  if (!text.includes(HANDBACK)) {
+    return null
+  }
+
+  const start = text.indexOf(REPORT_START)
+  const body = start === -1 ? text : text.slice(start + REPORT_START.length)
+  const end = body.indexOf(REPORT_END)
+
+  return collapse(end === -1 ? body : body.slice(0, end))
+}
+
+/** The remembered hand-back reports with `report` added, newest last. */
+export const addHandback = (held: readonly string[], report: string): string[] =>
+  [...held, report].slice(-MAX_HANDBACKS)
+
+/** Whether a `peer` row's text is a remembered hand-back report. */
+export const isHandbackText = (held: readonly string[], text: string): boolean => held.includes(collapse(text))

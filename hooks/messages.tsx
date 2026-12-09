@@ -10,13 +10,14 @@ import { measureText, splitSegments } from './segments'
 import { addStamp, isStamped, stampLabel } from './stamps'
 import { lookOf } from './state'
 import type { Context, On } from './state'
-import { addRemote, isRemoteText, originView, viaLabel } from './origins'
+import { addHandback, addRemote, handbackReport, isHandbackText, isRemoteText, originView, viaLabel } from './origins'
 import { noticeParts } from './window'
 
 // Shared state: the same plugin and key name the same value in every file.
 const isOff = atom({ plugin: 'chisme', key: 'isOff' } as const, false)
 const stamps = atom({ plugin: 'chisme', key: 'stamps' } as const, {})
 const remoteTexts = atom({ plugin: 'chisme', key: 'remote' } as const, [] as string[])
+const handbacks = atom({ plugin: 'chisme', key: 'handbacks' } as const, [] as string[])
 
 // Rows drawn this soon after a (re)load are old turns: their end time is unknown.
 const LOAD_SETTLE_MS = 5000
@@ -54,6 +55,15 @@ export function registerMessages(on: On, context: Context) {
       await update($, remoteTexts, held => addRemote(held, e.text), { lasts: 'transcript' })
     }
 
+    // A subagent's hand-back reaches its row as the report alone, under the
+    // same `peer` origin as another session's message: its report is kept to
+    // tell the two apart.
+    const report = e.origin.kind === 'peer' ? handbackReport(e.text) : null
+
+    if (report !== null) {
+      await update($, handbacks, held => addHandback(held, report), { lasts: 'transcript' })
+    }
+
     return next(e)
   })
 
@@ -63,7 +73,9 @@ export function registerMessages(on: On, context: Context) {
     async ($, e, next) => {
       const isRemote =
         e.props.origin.kind === 'composer' && isRemoteText(await read($, remoteTexts), e.props.text)
-      const view = originView(isRemote ? { kind: 'bridge' } : e.props.origin, e.props.from)
+      const isHandback =
+        e.props.origin.kind === 'peer' && isHandbackText(await read($, handbacks), e.props.text)
+      const view = originView(isRemote ? { kind: 'bridge' } : e.props.origin, e.props.from, isHandback)
 
       if (view.place === 'engine' || e.props.isExpanded || (await read($, isOff))) {
         return next(e)
