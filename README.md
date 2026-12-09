@@ -4,6 +4,12 @@ A Claude Code mod that draws the terminal transcript as a messenger-style chat.
 
 It draws in the terminal only: the desktop, VS Code and mobile apps show the session as usual.
 
+![A prompt bubble and Claude's reply, with highlighted code and a fitted table](docs/chat.png)
+
+| A file change, its diff opened | The typing bubble |
+| --- | --- |
+| ![A diff chip opened under a prompt](docs/diff.png) | ![The typing bubble while Claude writes](docs/typing.png) |
+
 ## What it does
 
 - Every bubble carries its label in its top border, card style, right after the corner: avatar and name in the speaker's colour, bold, then the border (`╭✻ Claude ───╮`). A name too long for the bubble is cut with `…`. The two columns beside the bubble stay blank.
@@ -43,6 +49,8 @@ ctrl+o (the full transcript) always shows Claude Code's own rows, unchanged. The
 ## Themes
 
 A theme sets the bubbles' colours, fills, avatars and names, the border style, whether bubbles sit raised, the code, notice, tool, warning and diff colours, the spinner's words, and a bubble style of its own. Layout settings (side, width, folding, tool rows) stay as `/config` has them. The chosen theme is kept across sessions; rows redraw in it at once.
+
+![The same reply in six themes: classic, neon, sakura, frost, phosphor and irc](docs/themes.png)
 
 | Theme | Look | Style |
 | --- | --- | --- |
