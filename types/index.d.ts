@@ -19,6 +19,8 @@ declare module 'claude-code' {
       writing: string
       /** Characters of the reply written so far, while its text is held back. */
       written: number
+      /** Prompts that came over the Remote Control bridge, newest last, to label their rows. */
+      remote: string[]
     }
   }
 }

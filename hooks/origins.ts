@@ -66,3 +66,13 @@ export const originView = (origin: PromptOrigin, from: { name: string } | undefi
 /** A bubble's label with how its message arrived: `You · remote`. */
 export const viaLabel = (label: string, via: string | null): string =>
   via === null ? label : `${label} · ${via}`
+
+// Remote prompts remembered for matching their rows; older ones have long been drawn.
+const MAX_REMOTE = 50
+
+/** The remembered remote prompts with `text` added, newest last. */
+export const addRemote = (held: readonly string[], text: string): string[] =>
+  [...held, text.trim()].slice(-MAX_REMOTE)
+
+/** Whether a row's text is a prompt that came over the Remote Control bridge. */
+export const isRemoteText = (held: readonly string[], text: string): boolean => held.includes(text.trim())

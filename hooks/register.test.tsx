@@ -1420,3 +1420,17 @@ test('the welcome logo sits in a Claude card', async ($, on) => {
   expect(await ui.find({ type: 'Text', text: 'engine' })).toBeTruthy()
   await ui.unmount()
 })
+
+test('a prompt sent from the phone is labelled remote, though its row says composer', async ($, on) => {
+  engineDraws(on)
+  on('prompt.submit', ($, e) => ({ text: e.text }))
+  await $.prompt.submit({ text: 'phone test', wait: false, origin: { kind: 'bridge' } })
+
+  const remote = await $.ui.mount({ ...USER, props: { ...USER.props, text: 'phone test' } })
+  expect(await remote.find({ type: 'Text', text: /You · remote $/ })).toBeTruthy()
+  await remote.unmount()
+
+  const typed = await $.ui.mount({ ...USER, requestId: 'msg-9', props: { ...USER.props, text: 'typed here' } })
+  expect(await typed.find({ type: 'Text', text: /You · remote/ })).toBeFalsy()
+  await typed.unmount()
+})

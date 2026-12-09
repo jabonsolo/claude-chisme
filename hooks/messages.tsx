@@ -9,12 +9,13 @@ import { measureText, splitSegments } from './segments'
 import { addStamp, isStamped, stampLabel } from './stamps'
 import { lookOf } from './state'
 import type { Context, On } from './state'
-import { originView, viaLabel } from './origins'
+import { addRemote, isRemoteText, originView, viaLabel } from './origins'
 import { noticeParts } from './window'
 
 // Shared state: the same plugin and key name the same value in every file.
 const isOff = atom({ plugin: 'chat-bubbles', key: 'isOff' } as const, false)
 const stamps = atom({ plugin: 'chat-bubbles', key: 'stamps' } as const, {})
+const remoteTexts = atom({ plugin: 'chat-bubbles', key: 'remote' } as const, [] as string[])
 
 // Rows drawn this soon after a (re)load are old turns: their end time is unknown.
 const LOAD_SETTLE_MS = 5000
@@ -44,11 +45,24 @@ export function registerMessages(on: On, context: Context) {
     return next(e)
   })
 
+  // A prompt from the Remote Control bridge: its row says `composer` (the
+  // engine stamps the stored message by its queue), so its text is kept here
+  // as it arrives and the row matched to it.
+  on('prompt.submit', async ($, e, next) => {
+    if (e.origin.kind === 'bridge' && e.text.trim() !== '') {
+      await update($, remoteTexts, held => addRemote(held, e.text), { lasts: 'transcript' })
+    }
+
+    return next(e)
+  })
+
   on(
     'ui.render',
     { component: 'UserMessage', surface: 'terminal' },
     async ($, e, next) => {
-      const view = originView(e.props.origin, e.props.from)
+      const isRemote =
+        e.props.origin.kind === 'composer' && isRemoteText(await read($, remoteTexts), e.props.text)
+      const view = originView(isRemote ? { kind: 'bridge' } : e.props.origin, e.props.from)
 
       if (view.place === 'engine' || e.props.isExpanded || (await read($, isOff))) {
         return next(e)
