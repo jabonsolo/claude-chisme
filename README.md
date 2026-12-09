@@ -80,7 +80,7 @@ It changes only what the terminal draws: what the model reads and what the trans
 - Terminal only: the desktop, VS Code and mobile apps show the session as usual.
 - While Claude writes, a reply's text is held back and drawn into its bubble once the block is done, so it doesn't stream in the terminal. With an app attached (desktop, VS Code, a phone) replies stream as usual.
 - Outside fullscreen mode, rows already printed may keep their old look after a change; new rows follow it.
-- Run one mod that redraws the transcript at a time: two of them draw over the same rows. chisme was called chat-bubbles before; it is not [angeldelbiondo/claude-chat-bubbles](https://github.com/angeldelbiondo/claude-chat-bubbles).
+- Run one mod that redraws the transcript at a time: two of them draw over the same rows.
 
 ## Command
 
