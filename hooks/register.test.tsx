@@ -1423,3 +1423,17 @@ test('a prompt bubble is drawn as text, its name in the top border', () => {
   })
   expect(promptBubbleLines('✻ Claude', ['x'.repeat(50)], 20, 'single').rows[0]).toBe(`${'x'.repeat(19)}…`)
 })
+
+test('the welcome logo sits in a Claude card', async ($, on) => {
+  engineDraws(on)
+  const ui = await $.ui.mount({
+    ...SYSTEM_ROW,
+    component: 'Welcome',
+    requestId: 'site:welcome',
+    props: { version: '2.1.340', model: 'Haiku 5.5', plan: 'Claude Team', cwd: '~/work', agent: null, isLive: true },
+  })
+
+  expect(await ui.find({ type: 'Text', text: /Claude/ })).toBeTruthy()
+  expect(await ui.find({ type: 'Text', text: 'engine' })).toBeTruthy()
+  await ui.unmount()
+})

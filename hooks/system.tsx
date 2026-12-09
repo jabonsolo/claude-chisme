@@ -1,4 +1,5 @@
 import { atom, read } from 'claude-code'
+import type { RenderChildren } from 'claude-code'
 
 import { ASSISTANT_SHARE, AVATAR_COLUMNS, chatColumns } from './layout'
 import { BUBBLE_INSET } from './rows'
@@ -14,7 +15,6 @@ const isOff = atom({ plugin: 'chat-bubbles', key: 'isOff' } as const, false)
 const ASK_SUMMARY = 60
 // Columns the pill's caps and spaces take around its text.
 const PILL_INSET = 4
-
 /** What Claude says above a permission prompt: `May I use Bash · npm test?`. */
 export const askLine = (tool: string, input: unknown, plugin: string | undefined): string => {
   const summary = toolSummary(input, ASK_SUMMARY)
@@ -113,6 +113,30 @@ const promptBubble = (
   )
 }
 
+/**
+ * The welcome logo in a Claude card, its name in the top border. The engine
+ * draws its logo under no Box with a width, so the card hugs it: a row lays
+ * the card out at the logo's own width.
+ */
+const logoCard = ({ Box, Text }: Table, look: Look, logo: RenderChildren) => (
+  <Box flexDirection="row" paddingLeft={AVATAR_COLUMNS + 1}>
+    <Box flexDirection="column" flexShrink={0}>
+      <Box
+        flexDirection="column"
+        borderStyle={look.border}
+        borderColor={look.claude.color}
+        backgroundColor={look.claude.fill}
+        paddingX={1}
+      >
+        {logo}
+      </Box>
+      <Box position="absolute" top={0} left={1} height={1}>
+        <Text color={look.claude.color} weight="bold">{`${look.claude.avatar} ${look.labels.claude} `}</Text>
+      </Box>
+    </Box>
+  </Box>
+)
+
 /** The rows around the chat: permission prompts, questions, progress hints and status notices. */
 export function registerSystem(on: On, { settings }: Context) {
   // A permission prompt: Claude asks in a bubble, the engine keeps the consent below it.
@@ -162,6 +186,18 @@ export function registerSystem(on: On, { settings }: Context) {
     return (
       <table.Box paddingLeft={AVATAR_COLUMNS + 1}>{pill(table, pillText(e.props.hint), look)}</table.Box>
     )
+  }).catch((_, e, next) => next(e))
+
+  // The welcome logo, kept, in a Claude card: the chat's header.
+  on('ui.render', { component: 'Welcome', surface: 'terminal' }, async ($, e, next) => {
+    if (await read($, isOff)) {
+      return next(e)
+    }
+
+    const table = $.ui.resolve(e)
+    const look = await lookOf($, settings)
+
+    return logoCard(table, look, await next(e))
   }).catch((_, e, next) => next(e))
 
   // A status line under the logo, as a centred pill: the chat's "today" divider.
