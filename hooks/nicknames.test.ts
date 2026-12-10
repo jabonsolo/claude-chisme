@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 
-import { NICKNAMES, nicknameOf, subagentHead } from './nicknames'
+import { NICKNAMES, addAgent, nameFor, nicknameOf, roleOf, subagentHead } from './nicknames'
 
 test('subagentHead rewrites only Agent heads', () => {
   expect(subagentHead('Agent "x"', 'Don Chuy')).toBe('Don Chuy · x')
@@ -23,4 +23,32 @@ test('a nickname is stable, gender-matched, and every one is reachable', () => {
   const seen = new Set(Array.from({ length: 5000 }, (_, i) => nicknameOf(`toolu_${i}`)))
   expect(seen.size).toBe(180)
   expect(NICKNAMES).toContain(nicknameOf(''))
+})
+
+test('each agent type has its role, others are The Rando', () => {
+  expect(roleOf('general-purpose')).toBe('The Dude')
+  expect(roleOf('Explore')).toBe('The Snoop')
+  expect(roleOf('code-reviewer')).toBe('The Nitpicker')
+  expect(roleOf('web-fetch')).toBe('The Newsie')
+  expect(roleOf('claude-code-guide')).toBe('The Smartass')
+  expect(roleOf('Plan')).toBe('The Brains')
+  expect(roleOf('ci-log-triager')).toBe('The Snitch')
+  expect(roleOf('elves-review:bug')).toBe('The Rando')
+  expect(roleOf(undefined)).toBe('The Rando')
+})
+
+test('agents of one role are numbered in order, once', () => {
+  let given = addAgent({}, 'a', 'Explore')
+  given = addAgent(given, 'b', 'Plan')
+  given = addAgent(given, 'c', 'Explore')
+  given = addAgent(given, 'a', 'Explore')
+  expect(given).toEqual({ a: 'The Snoop', b: 'The Brains', c: 'The Snoop 2' })
+  expect(nameFor('Explore', given)).toBe('The Snoop 3')
+})
+
+test('unknown types share The Rando numbering; a named teammate keeps its name', () => {
+  let given = addAgent({}, 'a', 'elves-review:bug')
+  given = addAgent(given, 'b', undefined)
+  given = addAgent(given, 'c', 'Explore', 'researcher')
+  expect(given).toEqual({ a: 'The Rando', b: 'The Rando 2', c: 'researcher' })
 })
