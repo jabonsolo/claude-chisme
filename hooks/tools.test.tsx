@@ -78,7 +78,7 @@ test('a failed tool call folds into a line a click opens', async ($, on) => {
 
     expect((await ui.find({ type: 'Button' }))?.text).toBe(`› ⚙ Bash · npm run lint · ${outcome}`)
     expect(await ui.find({ type: 'Text', text: /engine/ })).toBeFalsy()
-    expect(await ui.find({ type: 'Text', text: /^▏/ })).toBeTruthy()
+    expect(await ui.find({ type: 'Text', text: /^▎/ })).toBeTruthy()
     expect(
       (await ui.findAll({ type: 'Box' })).some(
         box => box.props.backgroundColor === resolveLook('classic', readSettings({})).noticeFill,
@@ -271,7 +271,7 @@ test('a run with a denied call folds into one line', async ($, on) => {
 
   expect((await ui.find({ type: 'Button' }))?.text).toBe('› ⚙ Read · Bash · 1 not run or failed')
   expect((await ui.find({ type: 'Text', text: '1 not run or failed' }))?.props.color).toBe('#d7a65f')
-  expect((await ui.find({ type: 'Text', text: /^▏/ }))?.props.color).toBe('#4fa3a5')
+  expect((await ui.find({ type: 'Text', text: /^▎/ }))?.props.color).toBe('#4fa3a5')
 
   await ui.press({ key: 'fold:grp-1' })
   const lines = (await ui.findAll({ type: 'Button' })).map(button => button.text)

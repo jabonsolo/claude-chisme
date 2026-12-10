@@ -42,7 +42,7 @@ test('a task notification draws as a notification on the left', async ($, on) =>
   )
   const boxes = await ui.findAll({ type: 'Box' })
   const fill = resolveLook('classic', readSettings({})).noticeFill
-  expect(await ui.find({ type: 'Text', text: /^▏/ })).toBeTruthy()
+  expect(await ui.find({ type: 'Text', text: /^▎/ })).toBeTruthy()
   expect(boxes.some(box => box.props.backgroundColor === fill)).toBe(true)
   expect(boxes.some(box => box.props.backgroundColor === '#7a8494')).toBe(false)
   expect(await ui.find({ type: 'Text', text: /engine/ })).toBeFalsy()

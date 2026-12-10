@@ -51,7 +51,7 @@ export const notification = (table: Table, body: RenderChildren, color: string, 
       overflow="hidden"
       backgroundColor={fill}
     >
-      <table.Text color={color}>{'▏\n'.repeat(BAR_ROWS)}</table.Text>
+      <table.Text color={color}>{'▎\n'.repeat(BAR_ROWS)}</table.Text>
     </table.Box>
   </table.Box>
 )
