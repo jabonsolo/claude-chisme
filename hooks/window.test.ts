@@ -6,6 +6,8 @@ test('noticeParts ends the head at the quoted name', () => {
   expect(noticeParts('Agent "Fix finished tests" finished')).toEqual({ head: 'Agent "Fix finished tests"', tail: ' finished', isFailure: false })
   expect(noticeParts('Agent "x" failed: "boom"')).toEqual({ head: 'Agent "x"', tail: ' failed: "boom"', isFailure: true })
   expect(noticeParts('Monitor stopped')).toEqual({ head: 'Monitor', tail: ' stopped', isFailure: true })
+  expect(noticeParts('Agent "Fix" failed: error "x" timed out')).toEqual({ head: 'Agent "Fix"', tail: ' failed: error "x" timed out', isFailure: true })
+  expect(noticeParts('Background command "a" failed (exit code 1): "b" finished').isFailure).toBe(true)
 })
 
 test('a call window shows the command, then the output or why there is none', () => {

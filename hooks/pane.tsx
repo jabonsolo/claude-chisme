@@ -6,7 +6,7 @@ import { charroArt } from './charro'
 import { PANE_ID, applyChoice } from './chat-command'
 import type { ChoiceKind } from './chat-command'
 import { diagramColours } from './diagrams'
-import { ASSISTANT_SHARE, AVATAR_COLUMNS, USER_SHARE, bubbleWidth } from './layout'
+import { ASSISTANT_SHARE, AVATAR_COLUMNS, USER_SHARE, bubbleWidth, chatColumns } from './layout'
 import { nicknameOf } from './nicknames'
 import { viaLabel } from './origins'
 import { BUBBLE_INSET, activityLine, notification, segmentsBody } from './rows'
@@ -278,6 +278,8 @@ export function registerPane(on: On, context: Context) {
     const shown = await Promise.all(ROWS.map(row => shownValue($, context, row.kind)))
 
     const nickname = nicknameOf(SAMPLE_AGENT.id)
+    // The sample's chat is as wide as the real one could be here: the pane, capped by maxWidth.
+    const chatWidth = chatColumns(columns, look.maxWidth)
     const art = charroArt(context.settings.sombrero, context.settings.bigote)
 
     return (
@@ -314,17 +316,17 @@ export function registerPane(on: On, context: Context) {
           speaker: look.user,
           side: look.userSide,
           share: USER_SHARE,
-          columns,
+          columns: chatWidth,
         })}
-        {sampleTyping(table, look, await read($, writing), columns)}
-        {sampleWork(table, look, nickname, columns)}
+        {sampleTyping(table, look, await read($, writing), chatWidth)}
+        {sampleWork(table, look, nickname, chatWidth)}
         {sampleBubble(table, look, {
           segments: splitSegments(SAMPLE_CLAUDE),
           label: look.labels.claude,
           speaker: look.claude,
           side: 'left',
           share: ASSISTANT_SHARE,
-          columns,
+          columns: chatWidth,
         })}
         {sampleNotice(table, look, nickname)}
       </Box>
