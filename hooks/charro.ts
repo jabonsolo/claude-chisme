@@ -7,6 +7,26 @@ export type Bigote = 'zapata' | 'fino' | 'caído' | 'manubrio' | 'brocha' | 'nin
 export const SOMBREROS: readonly Sombrero[] = ['bordado', 'clásico', 'alto', 'ancho', 'ninguno']
 export const BIGOTES: readonly Bigote[] = ['zapata', 'fino', 'caído', 'manubrio', 'brocha', 'ninguno']
 
+export const DEFAULT_SOMBRERO: Sombrero = 'bordado'
+export const DEFAULT_BIGOTE: Bigote = 'zapata'
+
+export const isSombrero = (value: unknown): value is Sombrero => SOMBREROS.some(name => name === value)
+export const isBigote = (value: unknown): value is Bigote => BIGOTES.some(name => name === value)
+
+/** What each sombrero and bigote looks like, for /chisme sombrero and /chisme bigote. */
+export const OUTFIT_BLURBS: Record<Sombrero | Bigote, string> = {
+  bordado: 'gold stitching on the brim',
+  clásico: 'a low crown',
+  alto: 'a tall crown',
+  ancho: 'a dented crown',
+  zapata: 'wide, down past the mouth',
+  fino: 'a thin line',
+  caído: 'drooping at the ends',
+  manubrio: 'tips turned up',
+  brocha: 'thick and square',
+  ninguno: 'none',
+}
+
 /** A run of terminal cells drawn in the same hex colours. */
 export type ArtRun = { text: string; color?: string; backgroundColor?: string }
 

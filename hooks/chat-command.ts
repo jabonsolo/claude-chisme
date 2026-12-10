@@ -1,7 +1,9 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface } from 'claude-code'
 
-import { BASE_KEY, lookOf, STYLE_KEY, THEME_KEY, WRITING_KEY } from './state'
+import { BIGOTES, DEFAULT_BIGOTE, DEFAULT_SOMBRERO, OUTFIT_BLURBS, SOMBREROS } from './charro'
+import type { Bigote, Sombrero } from './charro'
+import { BASE_KEY, BIGOTE_KEY, lookOf, SOMBRERO_KEY, STYLE_KEY, THEME_KEY, WRITING_KEY } from './state'
 import type { Context, On } from './state'
 import type { Settings } from './settings'
 import {
@@ -34,6 +36,8 @@ const bubbleStyle = atom({ plugin: 'chisme', key: 'style' } as const, AUTO_STYLE
 const isOff = atom({ plugin: 'chisme', key: 'isOff' } as const, false)
 const theme = atom({ plugin: 'chisme', key: 'theme' } as const, DEFAULT_THEME)
 const writing = atom({ plugin: 'chisme', key: 'writing' } as const, DEFAULT_WRITING as string)
+const sombrero = atom({ plugin: 'chisme', key: 'sombrero' } as const, DEFAULT_SOMBRERO as Sombrero)
+const bigote = atom({ plugin: 'chisme', key: 'bigote' } as const, DEFAULT_BIGOTE as Bigote)
 
 export const PANE_ID = 'chisme'
 
@@ -45,6 +49,8 @@ const USAGE = [
   '       /chisme style [<name>|auto|next|random]. With no name it lists the bubble styles.',
   '       /chisme base [auto|dark|light]. With no name it shows the base and what auto resolved to.',
   '       /chisme writing [<name>|next]. With no name it lists the typing bubble designs.',
+  "       /chisme sombrero [<name>|next]. With no name it lists the welcome logo's hats.",
+  "       /chisme bigote [<name>|next]. With no name it lists the welcome logo's moustaches.",
 ].join('\n')
 
 /** What `/chisme <args>` asks for. */
@@ -59,6 +65,10 @@ export type ChatCommand =
   | { kind: 'base'; name: string }
   | { kind: 'writings' }
   | { kind: 'writing'; name: string }
+  | { kind: 'sombreros' }
+  | { kind: 'sombrero'; name: string }
+  | { kind: 'bigotes' }
+  | { kind: 'bigote'; name: string }
   | { kind: 'usage' }
 
 export const parseChat = (args: string): ChatCommand => {
@@ -92,7 +102,48 @@ export const parseChat = (args: string): ChatCommand => {
     return name === undefined ? { kind: 'writings' } : { kind: 'writing', name }
   }
 
+  if (word === 'sombrero' && rest.length === 0) {
+    return name === undefined ? { kind: 'sombreros' } : { kind: 'sombrero', name }
+  }
+
+  if (word === 'bigote' && rest.length === 0) {
+    return name === undefined ? { kind: 'bigotes' } : { kind: 'bigote', name }
+  }
+
   return { kind: 'usage' }
+}
+
+const withoutAccents = (word: string): string => word.normalize('NFD').replace(/\p{M}/gu, '')
+
+/** The list /chisme sombrero or /chisme bigote prints, the current one marked. */
+export const outfitList = (part: 'sombrero' | 'bigote', names: readonly string[], current: string): string =>
+  [
+    part === 'sombrero'
+      ? "Sombreros for the welcome logo's Claude (/chisme sombrero <name> or next; both ninguno: the plain logo):"
+      : "Bigotes for the welcome logo's Claude (/chisme bigote <name> or next; both ninguno: the plain logo):",
+    '',
+    ...names.map(name => {
+      const blurb = OUTFIT_BLURBS[name as Sombrero | Bigote]
+
+      return name === current ? `- **${name}** (current): ${blurb}` : `- ${name}: ${blurb}`
+    }),
+  ].join('\n')
+
+/** The sombrero or bigote a word lands on, accents optional (clasico is clásico), or null for an unknown word. */
+export const pickOutfit = <T extends string>(word: string, names: readonly T[], current: T): T | null => {
+  if (word === 'next') {
+    return nextOf(names, current) as T
+  }
+
+  return names.find(name => withoutAccents(name) === withoutAccents(word)) ?? null
+}
+
+/** What a sombrero or bigote choice prints: `Sombrero: alto. A tall crown.`, `none` for ninguno. */
+const outfitLine = (part: string, chosen: Sombrero | Bigote, none: string): string => {
+  const blurb = OUTFIT_BLURBS[chosen]
+  const said = chosen === 'ninguno' ? none : `${blurb.charAt(0).toUpperCase()}${blurb.slice(1)}`
+
+  return `${part}: ${chosen}. ${said}.`
 }
 
 /** What /chisme base prints: the choice marked, auto saying what it resolved to. */
@@ -191,7 +242,7 @@ export const pickTheme = (word: string, current: string, roll: number): string |
 export type ChoiceResult = { isApplied: boolean; text: string }
 
 /** The things /chisme sets, by the subcommand that sets them (`power` is on/off/toggle). */
-export type ChoiceKind = 'theme' | 'style' | 'base' | 'writing' | 'power'
+export type ChoiceKind = 'theme' | 'style' | 'base' | 'writing' | 'sombrero' | 'bigote' | 'power'
 
 /**
  * Sets one choice the way its /chisme subcommand does: the same state write,
@@ -263,6 +314,34 @@ export async function applyChoice(
     return { isApplied: true, text: `Typing bubble: ${chosen}. ${writingBlurb(chosen)}.` }
   }
 
+  if (kind === 'sombrero') {
+    const current = await read($, sombrero)
+    const chosen = pickOutfit(word, SOMBREROS, current)
+
+    if (chosen === null) {
+      return { isApplied: false, text: `No sombrero "${word}".\n\n${outfitList('sombrero', SOMBREROS, current)}` }
+    }
+
+    await update($, sombrero, () => chosen)
+    await $.store.set(SOMBRERO_KEY, chosen)
+
+    return { isApplied: true, text: outfitLine('Sombrero', chosen, 'No hat') }
+  }
+
+  if (kind === 'bigote') {
+    const current = await read($, bigote)
+    const chosen = pickOutfit(word, BIGOTES, current)
+
+    if (chosen === null) {
+      return { isApplied: false, text: `No bigote "${word}".\n\n${outfitList('bigote', BIGOTES, current)}` }
+    }
+
+    await update($, bigote, () => chosen)
+    await $.store.set(BIGOTE_KEY, chosen)
+
+    return { isApplied: true, text: outfitLine('Bigote', chosen, 'No moustache') }
+  }
+
   const current = await read($, bubbleStyle)
   const chosen = pickStyle(word, current, roll)
 
@@ -283,7 +362,7 @@ export async function applyChoice(
   }
 }
 
-/** `/chisme` and its subcommands: the settings pane, the view on or off, the theme, bubble style, base and typing design. */
+/** `/chisme` and its subcommands: the settings pane, the view on or off, the theme, bubble style, base, typing design and logo outfit. */
 export function registerChatCommand(on: On, { settings }: Context) {
   on('command.run', { command: 'chisme' }, async ($, e) => {
     const wanted = parseChat(e.args)
@@ -325,6 +404,14 @@ export function registerChatCommand(on: On, { settings }: Context) {
 
     if (wanted.kind === 'writings') {
       return { text: writingList(await read($, writing)) }
+    }
+
+    if (wanted.kind === 'sombreros') {
+      return { text: outfitList('sombrero', SOMBREROS, await read($, sombrero)) }
+    }
+
+    if (wanted.kind === 'bigotes') {
+      return { text: outfitList('bigote', BIGOTES, await read($, bigote)) }
     }
 
     if (wanted.kind === 'toggle') {

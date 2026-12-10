@@ -1,8 +1,8 @@
 import { atom, read } from 'claude-code'
 import type { RenderChildren } from 'claude-code'
 
-import { artWidth, charroArt } from './charro'
-import type { ArtRun } from './charro'
+import { DEFAULT_BIGOTE, DEFAULT_SOMBRERO, artWidth, charroArt } from './charro'
+import type { ArtRun, Bigote, Sombrero } from './charro'
 import { ASSISTANT_SHARE, AVATAR_COLUMNS, chatColumns } from './layout'
 import { BUBBLE_INSET } from './rows'
 import { lookOf } from './state'
@@ -11,6 +11,8 @@ import type { BorderStyle, Look } from './themes'
 
 // Shared state: the same plugin and key name the same value in every file.
 const isOff = atom({ plugin: 'chisme', key: 'isOff' } as const, false)
+const sombrero = atom({ plugin: 'chisme', key: 'sombrero' } as const, DEFAULT_SOMBRERO as Sombrero)
+const bigote = atom({ plugin: 'chisme', key: 'bigote' } as const, DEFAULT_BIGOTE as Bigote)
 
 // Columns the pill's caps and spaces take around its text.
 const PILL_INSET = 4
@@ -235,13 +237,15 @@ export function registerSystem(on: On, { settings }: Context) {
     const look = await lookOf($, settings)
     const engineLogo = async () => logoCard(table, look, await next(e))
 
-    if (settings.sombrero === 'ninguno' && settings.bigote === 'ninguno') {
+    const hat = await read($, sombrero)
+    const moustache = await read($, bigote)
+
+    if (hat === 'ninguno' && moustache === 'ninguno') {
       return engineLogo()
     }
 
     const columns = e.viewport?.columns
-    const card =
-      columns === undefined ? null : charroCard(table, look, charroArt(settings.sombrero, settings.bigote), e.props, columns)
+    const card = columns === undefined ? null : charroCard(table, look, charroArt(hat, moustache), e.props, columns)
 
     return card ?? engineLogo()
   }).catch((_, e, next) => next(e))

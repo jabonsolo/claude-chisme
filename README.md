@@ -34,7 +34,7 @@ To run it from a copy of this folder instead, start Claude Code with `claude --p
 - File edits become a diff chip (`› ✎ …/hooks/register.tsx +12 −4`); a click opens the diff.
 - Code highlighted with line numbers, tables fitted to the bubble, Mermaid blocks drawn as diagrams.
 - Replies arrive like messages: an animated typing bubble while Claude writes, then the whole reply in its bubble, never raw text streaming first. Each turn's time sits in the corner of its last bubble.
-- The welcome logo dresses Claude as a charro: sombrero and bigote, each picked in /config (or none).
+- The welcome logo dresses Claude as a charro: sombrero and bigote, each picked in the `/chisme` pane (or none).
 - 8 themes, each with dark and light colours, and 6 bubble styles, switched from the `/chisme` pane.
 
 ![Claude dressed as a charro in the welcome card: sombrero bordado with a tricolour band and a zapata bigote](docs/charro.png)
@@ -57,7 +57,7 @@ To run it from a copy of this folder instead, start Claude Code with `claude --p
 - File changes: a finished Edit, Write or NotebookEdit folds into its diff chip behind a teal bar (`› ✎ …/hooks/register.tsx +12 −4`, `+40 new` for a new file); a click opens the diff, added lines green and removed ones red.
 - Notifications: a background task's notice and a slash command's output draw on the left, in line with the bubbles, behind a slate grey bar (`▌ Background command completed`). A notice is one line: what ran, then how it ended (a subagent's notice names its nickname: `The Snoop · Answer 2+2 finished`), dim, or amber for a non-zero exit or a failed task. A command's output keeps its markdown, and its code blocks are highlighted and numbered like Claude's. A failed command keeps the normal row.
 - AskUserQuestion: a small Claude bubble above Claude Code's own question dialog (`A question for you, below:`); the questions and choices stay Claude Code's.
-- The welcome logo sits in a Claude card, its name in the top border. Claude wears the sombrero and bigote set in /config, and is plain with both `ninguno`.
+- The welcome logo sits in a Claude card, its name in the top border. Claude wears the sombrero and bigote picked with `/chisme`, and is plain with both `ninguno`.
 - The run-in-background hint under a running call, and the status lines under the logo, draw as small filled pills.
 - Long messages fold after 15 lines, with `… +N lines (ctrl+o to see all)`.
 - While Claude writes a reply, an animated typing bubble stands in for the spinner (`/chisme writing` lists the designs: dots, shimmer, quill, ghost, plain; a click on the bubble moves to the next). The reply's text is held back and drawn straight into its bubble once the block is done, never streamed raw first. It is held only while every surface showing the session is a terminal: with an app attached (desktop, VS Code, a phone) replies stream as usual. A reply cut off mid-block (an interrupt, a failed request) keeps the text written so far. Otherwise the spinner reads "Claude is typing…" or "Claude is working…" (each theme has its own words).
@@ -86,7 +86,7 @@ It changes only what the terminal draws: what the model reads and what the trans
 
 ## Command
 
-- `/chisme`: open the settings pane, docked beside the transcript (under it in the classic renderer). One row per choice: **Chat** (on or off), **Theme**, **Style**, **Base** and **Typing**, each `‹ value ›`, `auto` shown with what it resolved to. Below the rows, a sample chat is drawn with the real rows in the look you have picked: the logo, a prompt, the typing bubble in its design, a diff chip (with **Tool calls** set to `compact`, a tool line and a subagent bubble too), a reply with code and a table, and a subagent's finish notice. ↑ ↓ move the highlight, ← → (or Enter, space) change the value and wrap round, Esc or `q` close. In fullscreen, a click on a row highlights it, on `‹` or `›` changes its value, on the last line closes the pane. A change applies at once, the same as the matching subcommand below, and is kept across sessions.
+- `/chisme`: open the settings pane, docked beside the transcript (under it in the classic renderer). One row per choice: **Chat** (on or off), **Theme**, **Style**, **Base**, **Typing**, **Sombrero** and **Bigote**, each `‹ value ›`, `auto` shown with what it resolved to. Below the rows, a sample chat is drawn with the real rows in the look you have picked: the logo, a prompt, the typing bubble in its design, a diff chip (with **Tool calls** set to `compact`, a tool line and a subagent bubble too), a reply with code and a table, and a subagent's finish notice. ↑ ↓ move the highlight, ← → (or Enter, space) change the value and wrap round, Esc or `q` close. In fullscreen, a click on a row highlights it, on `‹` or `›` changes its value, on the last line closes the pane. A change applies at once, the same as the matching subcommand below, and is kept across sessions.
 - `/chisme help`: print the usage.
 - `/chisme on`, `/chisme off`, `/chisme toggle`: set the chat view, or flip it.
 - `/chisme theme`: list the themes, the current one marked.
@@ -97,6 +97,10 @@ It changes only what the terminal draws: what the model reads and what the trans
 - `/chisme base <auto|dark|light>`: `auto` (the default) follows Claude Code's own theme; `dark` or `light` holds it. Kept across sessions.
 - `/chisme writing`: list the typing bubble designs, the current one marked.
 - `/chisme writing <name>`: switch the design (`dots`, `shimmer`, `quill`, `ghost`, or `plain` for the spinner line with time and tokens); `next` cycles. Kept across sessions.
+- `/chisme sombrero`: list the welcome logo's hats, the current one marked.
+- `/chisme sombrero <name>`: dress Claude in `bordado` (the default), `clásico`, `alto`, `ancho` or `ninguno`; accents optional, `next` cycles. Kept across sessions; the logo redraws at once.
+- `/chisme bigote`: list the moustaches, the current one marked.
+- `/chisme bigote <name>`: `zapata` (the default), `fino`, `caído`, `manubrio`, `brocha` or `ninguno`; accents optional, `next` cycles. Kept across sessions. With both `ninguno` the logo is Claude Code's own.
 - Anything else prints the usage.
 
 ## Themes

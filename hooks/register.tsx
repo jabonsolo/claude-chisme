@@ -2,11 +2,13 @@ import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
 import { detectBase, registerBase } from './base'
+import { DEFAULT_BIGOTE, DEFAULT_SOMBRERO, isBigote, isSombrero } from './charro'
+import type { Bigote, Sombrero } from './charro'
 import { registerChatCommand } from './chat-command'
 import { registerMessages } from './messages'
 import { registerPane } from './pane'
 import { readSettings } from './settings'
-import { BASE_KEY, STYLE_KEY, THEME_KEY, WRITING_KEY } from './state'
+import { BASE_KEY, BIGOTE_KEY, SOMBRERO_KEY, STYLE_KEY, THEME_KEY, WRITING_KEY } from './state'
 import type { Context } from './state'
 import { AUTO_BASE, AUTO_STYLE, DEFAULT_THEME, isBaseChoice, isStyle, isTheme } from './themes'
 import { registerSystem } from './system'
@@ -19,8 +21,10 @@ const baseChoice = atom({ plugin: 'chisme', key: 'base' } as const, AUTO_BASE)
 const bubbleStyle = atom({ plugin: 'chisme', key: 'style' } as const, AUTO_STYLE)
 const theme = atom({ plugin: 'chisme', key: 'theme' } as const, DEFAULT_THEME)
 const writing = atom({ plugin: 'chisme', key: 'writing' } as const, DEFAULT_WRITING as string)
+const sombrero = atom({ plugin: 'chisme', key: 'sombrero' } as const, DEFAULT_SOMBRERO as Sombrero)
+const bigote = atom({ plugin: 'chisme', key: 'bigote' } as const, DEFAULT_BIGOTE as Bigote)
 
-export { baseList, parseChat, pickBase, pickStyle, pickTheme, pickWriting, styleList, themeList, writingList } from './chat-command'
+export { baseList, outfitList, parseChat, pickBase, pickOutfit, pickStyle, pickTheme, pickWriting, styleList, themeList, writingList } from './chat-command'
 export type { ChatCommand } from './chat-command'
 export { WRITING } from './typing'
 
@@ -51,6 +55,18 @@ async function restoreChoices($: EngineInterface): Promise<void> {
   if (isWritingDesign(storedWriting) && (await read($, writing)) === DEFAULT_WRITING) {
     await update($, writing, () => storedWriting)
   }
+
+  const storedSombrero = await $.store.get(SOMBRERO_KEY)
+
+  if (isSombrero(storedSombrero) && (await read($, sombrero)) === DEFAULT_SOMBRERO) {
+    await update($, sombrero, () => storedSombrero)
+  }
+
+  const storedBigote = await $.store.get(BIGOTE_KEY)
+
+  if (isBigote(storedBigote) && (await read($, bigote)) === DEFAULT_BIGOTE) {
+    await update($, bigote, () => storedBigote)
+  }
 }
 
 export const register: Register = (on, options) => {
@@ -60,8 +76,8 @@ export const register: Register = (on, options) => {
     context.loadedAt = await $.clock.now()
     await $.command.register({
       name: 'chisme',
-      description: 'Chat bubble settings: /chisme opens a pane for the theme, bubble style, base and typing design; /chisme help lists the subcommands',
-      argumentHint: '[help|on|off|toggle|theme <name|next|random>|style <name|auto|next|random>|base <auto|dark|light>|writing <name|next>]',
+      description: "Chat bubble settings: /chisme opens a pane for the theme, bubble style, base, typing design and the logo's sombrero and bigote; /chisme help lists the subcommands",
+      argumentHint: '[help|on|off|toggle|theme <name|next|random>|style <name|auto|next|random>|base <auto|dark|light>|writing <name|next>|sombrero <name|next>|bigote <name|next>]',
     })
 
     await restoreChoices($)

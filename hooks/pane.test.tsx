@@ -146,6 +146,26 @@ test('chat on or off, style and base change from the pane', async ($, on) => {
   await ui.unmount()
 })
 
+test('sombrero and bigote change from the pane, kept as /chisme keeps them', async ($, on) => {
+  const pane = paneSetup(on)
+  const ui = await $.ui.mount(PANE)
+
+  expect(await ui.find({ type: 'Text', text: /^ bordado $/ })).toBeTruthy()
+  expect(await ui.find({ type: 'Text', text: /^ zapata $/ })).toBeTruthy()
+  await ui.press({ key: 'next-sombrero' })
+  expect(pane.writes.at(-1)).toEqual(['sombrero', 'clásico'])
+  expect(await ui.find({ type: 'Text', text: /^ clásico $/ })).toBeTruthy()
+  await ui.press({ key: 'prev-bigote' })
+  expect(pane.writes.at(-1)).toEqual(['bigote', 'ninguno'])
+  expect(await ui.find({ type: 'Text', text: /^ ninguno $/ })).toBeTruthy()
+
+  // With both off the sample logo is Claude as the engine draws it: no hat rows above the head.
+  await runChat($, 'sombrero ninguno')
+  const head = await ui.find({ type: 'Text', text: '▐▛███▜▌' })
+  expect(head).toBeTruthy()
+  await ui.unmount()
+})
+
 test('the pane keys map to moves, changes and close', () => {
   expect(paneAction('up')).toEqual({ kind: 'move', delta: -1 })
   expect(paneAction('down')).toEqual({ kind: 'move', delta: 1 })

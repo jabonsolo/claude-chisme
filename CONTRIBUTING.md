@@ -38,7 +38,7 @@ Each `hooks/<name>.ts(x)` has its tests beside it, in `hooks/<name>.test.ts(x)`.
 - `hooks/links.ts`: turns bare URLs into links and cuts long ones to fit.
 - `hooks/window.ts`: the text and paging of a call's output window.
 - `hooks/stamps.ts`: turn times kept per reply and matched to the end-of-turn line.
-- `types/index.d.ts`: the `$.state` contract (the `/chisme` on/off flag, the theme, bubble style, base and typing design, the turn times, the settings pane's highlighted row, the opened folds, where each output window is paged to, how much of a reply is written, and the prompts that came from your phone).
+- `types/index.d.ts`: the `$.state` contract (the `/chisme` on/off flag, the theme, bubble style, base, typing design, sombrero and bigote, the turn times, the settings pane's highlighted row, the opened folds, where each output window is paged to, how much of a reply is written, and the prompts that came from your phone).
 - `.claude-plugin/types/` is written by Claude Code on each load and is not tracked.
 
 A file that reads or writes shared state declares the atoms it uses itself (the same plugin and key name the same value), and a helper that takes `$` from another file is a function declaration: Claude Code's load-time scan follows `$` and state only that way.

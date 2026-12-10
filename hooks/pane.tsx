@@ -2,7 +2,8 @@ import { atom, read, update } from 'claude-code'
 import type { EngineInterface } from 'claude-code'
 
 import { bubble } from './bubbles'
-import { charroArt } from './charro'
+import { BIGOTES, DEFAULT_BIGOTE, DEFAULT_SOMBRERO, SOMBREROS, charroArt } from './charro'
+import type { Bigote, Sombrero } from './charro'
 import { PANE_ID, applyChoice } from './chat-command'
 import type { ChoiceKind } from './chat-command'
 import { diagramColours } from './diagrams'
@@ -27,6 +28,8 @@ const bubbleStyle = atom({ plugin: 'chisme', key: 'style' } as const, AUTO_STYLE
 const isOff = atom({ plugin: 'chisme', key: 'isOff' } as const, false)
 const theme = atom({ plugin: 'chisme', key: 'theme' } as const, DEFAULT_THEME)
 const writing = atom({ plugin: 'chisme', key: 'writing' } as const, DEFAULT_WRITING as string)
+const sombrero = atom({ plugin: 'chisme', key: 'sombrero' } as const, DEFAULT_SOMBRERO as Sombrero)
+const bigote = atom({ plugin: 'chisme', key: 'bigote' } as const, DEFAULT_BIGOTE as Bigote)
 const paneRow = atom({ plugin: 'chisme', key: 'paneRow' } as const, 0)
 
 const SAMPLE_USER = 'Fix the CI job'
@@ -53,7 +56,7 @@ const WRITING_CLIENT = 'writing'
 // Characters the sample typing bubble has written, for the designs that count them.
 const SAMPLE_CHARS = 240
 const HINT = '↑↓ move  ←→ change  esc close'
-const LABEL_COLUMNS = 8
+const LABEL_COLUMNS = 9
 
 /** One line of the pane: what it sets, and the values ←/→ walk through. */
 type Row = { kind: ChoiceKind; label: string; values: readonly string[] }
@@ -64,6 +67,8 @@ const ROWS: readonly Row[] = [
   { kind: 'style', label: 'Style', values: [AUTO_STYLE, ...STYLE_NAMES] },
   { kind: 'base', label: 'Base', values: BASE_NAMES },
   { kind: 'writing', label: 'Typing', values: WRITING_DESIGNS },
+  { kind: 'sombrero', label: 'Sombrero', values: SOMBREROS },
+  { kind: 'bigote', label: 'Bigote', values: BIGOTES },
 ]
 
 /** The value a row holds now, as its subcommand names it. */
@@ -82,6 +87,14 @@ async function valueOf($: EngineInterface, kind: ChoiceKind): Promise<string> {
 
   if (kind === 'base') {
     return read($, baseChoice)
+  }
+
+  if (kind === 'sombrero') {
+    return read($, sombrero)
+  }
+
+  if (kind === 'bigote') {
+    return read($, bigote)
   }
 
   return read($, writing)
@@ -280,7 +293,7 @@ export function registerPane(on: On, context: Context) {
     const nickname = roleOf(SAMPLE_AGENT.kind)
     // The sample's chat is as wide as the real one could be here: the pane, capped by maxWidth.
     const chatWidth = chatColumns(columns, look.maxWidth)
-    const art = charroArt(context.settings.sombrero, context.settings.bigote)
+    const art = charroArt(await read($, sombrero), await read($, bigote))
 
     return (
       <Box flexDirection="column" width={columns}>

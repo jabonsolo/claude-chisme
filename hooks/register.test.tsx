@@ -1,7 +1,8 @@
 import { expect, mock, test } from 'claude-code/testing'
 
-import { baseList, parseChat, pickBase, pickStyle, pickTheme, styleList, themeList } from './register'
-import { USER, engineDraws, runChat, themeRow, startSession, claudeFill, baseSession } from './test-kit'
+import { BIGOTES, SOMBREROS } from './charro'
+import { baseList, outfitList, parseChat, pickBase, pickOutfit, pickStyle, pickTheme, styleList, themeList } from './register'
+import { USER, WELCOME, engineDraws, runChat, themeRow, startSession, claudeFill, baseSession } from './test-kit'
 import { STYLE_NAMES, THEME_NAMES, isTheme, nextTheme, randomTheme } from './themes'
 
 test('/chisme parses toggles, theme lists and theme picks', () => {
@@ -90,6 +91,29 @@ test('a base chosen in an earlier session comes back at start', async ($, on) =>
   await startSession($)
 
   expect(await claudeFill($)).toBe('#f2f2f2')
+})
+
+test('/chisme sombrero and bigote parse and pick, accents optional', () => {
+  expect(parseChat('sombrero')).toEqual({ kind: 'sombreros' })
+  expect(parseChat('sombrero Alto')).toEqual({ kind: 'sombrero', name: 'alto' })
+  expect(parseChat('bigote')).toEqual({ kind: 'bigotes' })
+  expect(parseChat('bigote fino')).toEqual({ kind: 'bigote', name: 'fino' })
+  expect(parseChat('bigote fino extra')).toEqual({ kind: 'usage' })
+  expect(pickOutfit('clasico', SOMBREROS, 'bordado')).toBe('clásico')
+  expect(pickOutfit('caído', BIGOTES, 'zapata')).toBe('caído')
+  expect(pickOutfit('next', SOMBREROS, 'ninguno')).toBe('bordado')
+  expect(pickOutfit('sarape', SOMBREROS, 'bordado')).toBeNull()
+  expect(outfitList('sombrero', SOMBREROS, 'alto')).toMatch(/\*\*alto\*\* \(current\)/)
+})
+
+test('a sombrero and bigote chosen in an earlier session come back at start', async ($, on) => {
+  baseSession(on, { sombrero: 'ninguno', bigote: 'ninguno' })
+  on('config.list', () => ({ value: [themeRow('dark')] }))
+  await startSession($)
+
+  const ui = await $.ui.mount(WELCOME)
+  expect(await ui.find({ type: 'Text', text: 'engine' })).toBeTruthy()
+  await ui.unmount()
 })
 
 // The kit answers no session.load with a new id (only core does), so a /clear's

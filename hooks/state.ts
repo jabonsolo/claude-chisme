@@ -14,11 +14,13 @@ export type Dollar = Parameters<typeof read>[0]
 /** What the mod's parts share for a load: /config's settings and when the load began. */
 export type Context = { settings: Settings; loadedAt: number | undefined }
 
-// The store keys the chosen theme, bubble style and typing design are kept under, across sessions.
+// The store keys the chosen theme, bubble style, typing design and logo outfit are kept under, across sessions.
 export const THEME_KEY = 'theme'
 export const STYLE_KEY = 'style'
 export const WRITING_KEY = 'writing'
 export const BASE_KEY = 'base'
+export const SOMBRERO_KEY = 'sombrero'
+export const BIGOTE_KEY = 'bigote'
 
 // The theme rows are drawn in; a write redraws every row that read it.
 const theme = atom({ plugin: 'chisme', key: 'theme' } as const, DEFAULT_THEME)

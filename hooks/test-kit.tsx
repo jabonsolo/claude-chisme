@@ -126,3 +126,13 @@ export const contrast = (a: string, b: string): number => {
 }
 
 export const FLOW = 'graph LR\nA[Lint] --> B[Test]'
+
+// The welcome logo's row, as the engine raises it.
+export const WELCOME = {
+  plugin: 'engine',
+  surface: 'terminal',
+  viewport: { columns: 100, rows: 40 },
+  component: 'Welcome',
+  requestId: 'site:welcome',
+  props: { version: '2.1.340', model: 'Haiku 5.5', plan: 'Claude Team', cwd: '~/work' as string, agent: null as string | null, isLive: true as boolean },
+} as const

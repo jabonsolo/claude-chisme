@@ -21,6 +21,10 @@ declare module 'claude-code' {
       detectedBase: 'dark' | 'light'
       /** The typing bubble's design (/chisme writing), seeded from the store. */
       writing: string
+      /** The welcome logo's hat (/chisme sombrero), seeded from the store; hooks/charro.ts Sombrero. */
+      sombrero: 'bordado' | 'clásico' | 'alto' | 'ancho' | 'ninguno'
+      /** The welcome logo's moustache (/chisme bigote), seeded from the store; hooks/charro.ts Bigote. */
+      bigote: 'zapata' | 'fino' | 'caído' | 'manubrio' | 'brocha' | 'ninguno'
       /** The settings pane's highlighted row. */
       paneRow: number
       /** Characters of the reply written so far, while its text is held back. */

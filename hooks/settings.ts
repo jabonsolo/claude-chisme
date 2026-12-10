@@ -1,8 +1,5 @@
 import type { PluginOptions } from 'claude-code'
 
-import { BIGOTES, SOMBREROS } from './charro'
-import type { Bigote, Sombrero } from './charro'
-
 /** A speaker's border colour, bubble fill (none: the terminal's own) and avatar. */
 export type Speaker = { color: string; fill: string | undefined; avatar: string }
 
@@ -19,10 +16,6 @@ export type Settings = {
   toolRows: 'hidden' | 'compact'
   /** Whether subagents draw under a role nickname (The Snoop · Explore). */
   agentNicknames: boolean
-  /** The hat on Claude in the welcome logo; ninguno: none. */
-  sombrero: Sombrero
-  /** Claude's moustache in the welcome logo; ninguno: none. */
-  bigote: Bigote
   /** Columns the chat may use; 0 uses the whole terminal. */
   maxWidth: number
   userSide: 'left' | 'right'
@@ -39,8 +32,6 @@ export const DEFAULTS = {
   toolColor: '#4fa3a5',
   toolRows: 'hidden',
   agentNicknames: true,
-  sombrero: 'bordado',
-  bigote: 'zapata',
   maxWidth: 0,
   userSide: 'right',
   foldLines: 15,
@@ -52,12 +43,6 @@ const text = (options: PluginOptions, key: string, fallback: string): string => 
   const value = options[key]
 
   return typeof value === 'string' && value.trim() !== '' ? value.trim() : fallback
-}
-
-const choice = <T extends string>(options: PluginOptions, key: string, choices: readonly T[], fallback: T): T => {
-  const value = options[key]
-
-  return choices.find(candidate => candidate === value) ?? fallback
 }
 
 const width = (options: PluginOptions): number => {
@@ -98,8 +83,6 @@ export const readSettings = (options: PluginOptions): Settings => ({
   toolColor: text(options, 'toolColor', DEFAULTS.toolColor),
   toolRows: options.toolRows === 'compact' ? 'compact' : 'hidden',
   agentNicknames: options.agentNicknames !== 'off',
-  sombrero: choice(options, 'sombrero', SOMBREROS, DEFAULTS.sombrero),
-  bigote: choice(options, 'bigote', BIGOTES, DEFAULTS.bigote),
   maxWidth: width(options),
   userSide: options.userSide === 'left' ? 'left' : 'right',
   foldLines: lines(options),

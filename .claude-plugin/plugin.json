@@ -92,33 +92,6 @@
         "off"
       ]
     },
-    "sombrero": {
-      "type": "string",
-      "title": "Sombrero",
-      "description": "The hat on Claude in the welcome logo; ninguno: none. Both ninguno: the plain logo.",
-      "default": "bordado",
-      "options": [
-        "bordado",
-        "clásico",
-        "alto",
-        "ancho",
-        "ninguno"
-      ]
-    },
-    "bigote": {
-      "type": "string",
-      "title": "Bigote",
-      "description": "Claude's moustache in the welcome logo; ninguno: none.",
-      "default": "zapata",
-      "options": [
-        "zapata",
-        "fino",
-        "caído",
-        "manubrio",
-        "brocha",
-        "ninguno"
-      ]
-    },
     "noticeColor": {
       "type": "string",
       "title": "Notification color",

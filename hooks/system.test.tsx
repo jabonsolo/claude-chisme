@@ -2,7 +2,7 @@ import { expect, mock, test } from 'claude-code/testing'
 
 import { artWidth, charroArt } from './charro'
 import { pillText, promptBubbleLines, questionLine } from './system'
-import { engineDraws } from './test-kit'
+import { WELCOME, engineDraws, runChat } from './test-kit'
 
 const SYSTEM_ROW = { plugin: 'engine', surface: 'terminal', viewport: { columns: 100, rows: 40 } } as const
 
@@ -59,23 +59,12 @@ test('a prompt bubble is drawn as text, its name in the top border', () => {
   expect(promptBubbleLines('✻ Claude', ['x'.repeat(50)], 20, 'single').rows[0]).toBe(`${'x'.repeat(19)}…`)
 })
 
-const WELCOME = {
-  ...SYSTEM_ROW,
-  component: 'Welcome',
-  requestId: 'site:welcome',
-  props: { version: '2.1.340', model: 'Haiku 5.5', plan: 'Claude Team', cwd: '~/work' as string, agent: null as string | null, isLive: true as boolean },
-} as const
-
 const withProps = (props: Partial<typeof WELCOME.props>) => ({ ...WELCOME, props: { ...WELCOME.props, ...props } })
 
 const narrow = (columns: number, props: Partial<typeof WELCOME.props> = {}) => ({
   ...withProps(props),
   viewport: { columns, rows: 40 },
 })
-
-const NO_HAT = { options: { sombrero: 'ninguno' } } as const
-
-const PLAIN = { options: { sombrero: 'ninguno', bigote: 'ninguno' } } as const
 
 test('charro Claude greets you', async ($, on) => {
   engineDraws(on)
@@ -90,17 +79,22 @@ test('charro Claude greets you', async ($, on) => {
   await ui.unmount()
 })
 
-test('no sombrero and no bigote keeps the engine logo', PLAIN, async ($, on) => {
+test('no sombrero and no bigote keeps the engine logo, redrawn as they change', async ($, on) => {
   engineDraws(on)
+  mock.store(on)
   const ui = await $.ui.mount(WELCOME)
 
+  expect((await runChat($, 'sombrero ninguno')).text).toMatch(/^Sombrero: ninguno\./)
+  expect((await runChat($, 'bigote ninguno')).text).toMatch(/^Bigote: ninguno\./)
   expect(await ui.find({ type: 'Text', text: 'engine' })).toBeTruthy()
   expect(await ui.find({ type: 'Text', text: '▐▛███▜▌' })).toBeFalsy()
   await ui.unmount()
 })
 
-test('a bigote alone still draws the art', NO_HAT, async ($, on) => {
+test('a bigote alone still draws the art', async ($, on) => {
   engineDraws(on)
+  mock.store(on)
+  await runChat($, 'sombrero ninguno')
   const ui = await $.ui.mount(WELCOME)
 
   expect(await ui.find({ type: 'Text', text: '▐▛███▜▌' })).toBeTruthy()
