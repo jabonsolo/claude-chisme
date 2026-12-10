@@ -2,6 +2,7 @@ import { atom, read } from 'claude-code'
 import type { RenderChildren } from 'claude-code'
 
 import { artWidth, charroArt } from './charro'
+import type { ArtRun } from './charro'
 import { ASSISTANT_SHARE, AVATAR_COLUMNS, chatColumns } from './layout'
 import { BUBBLE_INSET } from './rows'
 import { lookOf } from './state'
@@ -137,14 +138,16 @@ const INFO_MIN_COLUMNS = 12
 // Rows of Claude himself: the info lines sit beside them, under the hat.
 const CLAUDE_ROWS = 3
 
-type WelcomeProps = { version: string; model: string; plan: string; cwd: string; agent: string | null }
+/** What the info lines beside the logo say; an empty version draws the name alone. */
+export type WelcomeProps = { version: string; model: string; plan: string; cwd: string; agent: string | null }
 
 /** The info lines beside the logo, as the engine writes them: name and version, model and plan, then agent and folder. */
 const welcomeInfo = ({ Box, Text }: Table, props: WelcomeProps, hatRows: number, room: number) => {
   const modelLine = [props.model, props.plan].filter((part) => part !== '').join(' · ')
   const placeLine = [props.agent === null ? '' : `@${props.agent}`, props.cwd].filter((part) => part !== '').join(' · ')
 
-  const nameLine = `Claude Code v${props.version}`
+  const version = props.version === '' ? '' : ` v${props.version}`
+  const nameLine = `Claude Code${version}`
   const widest = Math.max(...[nameLine, modelLine, placeLine].map((line) => Array.from(line).length))
 
   // A fixed width keeps the card hugging its lines; the room left cuts a longer line.
@@ -152,12 +155,41 @@ const welcomeInfo = ({ Box, Text }: Table, props: WelcomeProps, hatRows: number,
     <Box flexDirection="column" flexShrink={0} width={Math.min(widest, room)} marginTop={hatRows}>
       <Text wrap="truncate-end">
         <Text weight="bold">Claude Code</Text>
-        <Text dimColor>{` v${props.version}`}</Text>
+        {version === '' ? null : <Text dimColor>{version}</Text>}
       </Text>
       {modelLine === '' ? null : <Text dimColor wrap="truncate-end">{modelLine}</Text>}
       {placeLine === '' ? null : <Text dimColor wrap="truncate-end">{placeLine}</Text>}
     </Box>
   )
+}
+
+/**
+ * The charro logo in its card, the info lines beside the art, or null where
+ * `columns` cannot hold the art and a few columns of lines.
+ */
+export const charroCard = (table: Table, look: Look, art: ArtRun[][], props: WelcomeProps, columns: number) => {
+  if (columns < CARD_INSET + artWidth(art) + LOGO_GAP + INFO_MIN_COLUMNS) {
+    return null
+  }
+
+  const { Box, Text } = table
+  const logo = (
+    <Box flexDirection="row">
+      <Box flexDirection="column" flexShrink={0}>
+        {art.map((row) => (
+          <Text>
+            {row.map((run) => (
+              <Text color={run.color} backgroundColor={run.backgroundColor}>{run.text}</Text>
+            ))}
+          </Text>
+        ))}
+      </Box>
+      <Box width={LOGO_GAP} flexShrink={0} />
+      {welcomeInfo(table, props, art.length - CLAUDE_ROWS, columns - CARD_INSET - artWidth(art) - LOGO_GAP)}
+    </Box>
+  )
+
+  return logoCard(table, look, logo)
 }
 
 /** The rows around the chat: the logo, the question dialog, progress hints and status notices. */
@@ -207,30 +239,11 @@ export function registerSystem(on: On, { settings }: Context) {
       return engineLogo()
     }
 
-    const art = charroArt(settings.sombrero, settings.bigote)
     const columns = e.viewport?.columns
-    if (columns === undefined || columns < CARD_INSET + artWidth(art) + LOGO_GAP + INFO_MIN_COLUMNS) {
-      return engineLogo()
-    }
+    const card =
+      columns === undefined ? null : charroCard(table, look, charroArt(settings.sombrero, settings.bigote), e.props, columns)
 
-    const { Box, Text } = table
-    const logo = (
-      <Box flexDirection="row">
-        <Box flexDirection="column" flexShrink={0}>
-          {art.map((row) => (
-            <Text>
-              {row.map((run) => (
-                <Text color={run.color} backgroundColor={run.backgroundColor}>{run.text}</Text>
-              ))}
-            </Text>
-          ))}
-        </Box>
-        <Box width={LOGO_GAP} flexShrink={0} />
-        {welcomeInfo(table, e.props, art.length - CLAUDE_ROWS, columns - CARD_INSET - artWidth(art) - LOGO_GAP)}
-      </Box>
-    )
-
-    return logoCard(table, look, logo)
+    return card ?? engineLogo()
   }).catch((_, e, next) => next(e))
 
   // A status line under the logo, as a centred pill: the chat's "today" divider.

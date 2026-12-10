@@ -2,16 +2,23 @@ import { atom, read, update } from 'claude-code'
 import type { EngineInterface } from 'claude-code'
 
 import { bubble } from './bubbles'
-import { diagramColours } from './diagrams'
+import { charroArt } from './charro'
 import { PANE_ID, applyChoice } from './chat-command'
 import type { ChoiceKind } from './chat-command'
-import { ASSISTANT_SHARE, USER_SHARE, bubbleWidth } from './layout'
-import { BUBBLE_INSET, segmentsBody } from './rows'
-import { splitSegments } from './segments'
+import { diagramColours } from './diagrams'
+import { ASSISTANT_SHARE, AVATAR_COLUMNS, USER_SHARE, bubbleWidth } from './layout'
+import { nicknameOf } from './nicknames'
+import { viaLabel } from './origins'
+import { BUBBLE_INSET, activityLine, notification, segmentsBody } from './rows'
+import { measureText, splitSegments } from './segments'
+import type { Segment } from './segments'
 import { lookOf } from './state'
-import type { Context, On } from './state'
+import type { Context, On, Table } from './state'
+import { charroCard } from './system'
 import { AUTO_BASE, AUTO_STYLE, BASE_NAMES, DEFAULT_THEME, STYLE_NAMES, THEME_NAMES, resolveBase } from './themes'
-import { DEFAULT_WRITING, WRITING_DESIGNS } from './writing-frames'
+import type { Look } from './themes'
+import { WRITING } from './typing'
+import { DEFAULT_WRITING, WRITING_DESIGNS, isWritingDesign, writingColumns } from './writing-frames'
 
 // Shared state: the same plugin and key name the same value in every file.
 const baseChoice = atom({ plugin: 'chisme', key: 'base' } as const, AUTO_BASE)
@@ -23,7 +30,28 @@ const writing = atom({ plugin: 'chisme', key: 'writing' } as const, DEFAULT_WRIT
 const paneRow = atom({ plugin: 'chisme', key: 'paneRow' } as const, 0)
 
 const SAMPLE_USER = 'Fix the CI job'
-const SAMPLE_CLAUDE = 'Found it: **the lint stage**.'
+const SAMPLE_CLAUDE = [
+  'Found it: **the lint stage**.',
+  '',
+  '```sh',
+  'npm run lint -- --fix',
+  '```',
+  '',
+  '| job  | status |',
+  '| ---- | ------ |',
+  '| lint | failed |',
+  '| test | passed |',
+].join('\n')
+// The sample subagent: one nickname for its bubble and its finish notice.
+const SAMPLE_AGENT = { id: 'chisme-pane-sample', kind: 'Explore', task: 'Map the CI config' }
+const SAMPLE_TOOL = '⚙ Read · .gitlab-ci.yml'
+const SAMPLE_CHIP = '✎ .gitlab-ci.yml +2 −1'
+// The info lines beside the sample logo.
+const SAMPLE_WELCOME = { version: '', model: 'chisme', plan: '', cwd: 'sample chat', agent: null }
+// The typing bubble's animation, as the typing bubble keys it: a click moves to the next design there too.
+const WRITING_CLIENT = 'writing'
+// Characters the sample typing bubble has written, for the designs that count them.
+const SAMPLE_CHARS = 240
 const HINT = '↑↓ move  ←→ change  esc close'
 const LABEL_COLUMNS = 8
 
@@ -132,7 +160,114 @@ async function closePane($: EngineInterface): Promise<void> {
   }
 }
 
-/** The settings pane: a row per choice, and a sample drawn with the real bubbles. */
+/** A sample message bubble: the speaker's colours, its text laid out as a reply's is. */
+const sampleBubble = (
+  table: Table,
+  look: Look,
+  args: { segments: Segment[]; label: string; speaker: Look['user']; side: 'left' | 'right'; share: number; columns: number },
+) => {
+  const { segments, label, speaker, side, share, columns } = args
+  const width = bubbleWidth(measureText(segments), label, columns, share)
+
+  return bubble(table, {
+    look,
+    speaker,
+    label,
+    name: label,
+    width,
+    side,
+    chatWidth: columns,
+    body: segmentsBody(table, segments, look.codeBackground, width - BUBBLE_INSET, null, diagramColours(look)),
+  })
+}
+
+/** The typing bubble in the stored design, animated; the plain design is the spinner's word. */
+const sampleTyping = (table: Table, look: Look, stored: string, columns: number) => {
+  const design = isWritingDesign(stored) ? stored : DEFAULT_WRITING
+
+  if (design === 'plain') {
+    return (
+      <table.Box paddingLeft={AVATAR_COLUMNS + 1}>
+        <table.Text color={look.claude.color}>{`✻ ${WRITING}…`}</table.Text>
+      </table.Box>
+    )
+  }
+
+  const frameColumns = writingColumns(design, columns)
+
+  return bubble(table, {
+    look,
+    speaker: look.claude,
+    label: look.labels.claude,
+    width: bubbleWidth('x'.repeat(frameColumns), look.labels.claude, columns, ASSISTANT_SHARE),
+    side: 'left',
+    chatWidth: columns,
+    body: (
+      <table.Client
+        key={WRITING_CLIENT}
+        module="./writing.tsx"
+        props={{ design, color: look.claude.color, chars: SAMPLE_CHARS, columns: frameColumns }}
+      />
+    ),
+  })
+}
+
+/**
+ * The rows a turn's work draws: a file change's diff chip always, then where
+ * tool rows are compact a tool call's line and a subagent's bubble.
+ */
+const sampleWork = (table: Table, look: Look, nickname: string, columns: number) => {
+  const chip = notification(
+    table,
+    <table.Text wrap="truncate-end">
+      <table.Text dimColor>{`› ${SAMPLE_CHIP}`}</table.Text>
+    </table.Text>,
+    look.toolColor,
+  )
+
+  if (look.toolRows !== 'compact') {
+    return chip
+  }
+
+  const label = look.agentNicknames ? viaLabel(nickname, SAMPLE_AGENT.kind) : SAMPLE_AGENT.kind
+  const text = `${SAMPLE_AGENT.task}  ✓ done`
+
+  return (
+    <table.Box flexDirection="column">
+      {activityLine(table, SAMPLE_TOOL)}
+      {chip}
+      {bubble(table, {
+        look,
+        speaker: look.agent,
+        label,
+        width: bubbleWidth(text, label, columns, USER_SHARE),
+        side: 'left',
+        chatWidth: columns,
+        body: <table.Text dimColor>{text}</table.Text>,
+      })}
+    </table.Box>
+  )
+}
+
+/** A subagent's finish notice, nicknamed when nicknames are on. */
+const sampleNotice = (table: Table, look: Look, nickname: string) => {
+  const head = look.agentNicknames ? `${nickname} · ${SAMPLE_AGENT.task}` : `Agent "${SAMPLE_AGENT.task}"`
+
+  return notification(
+    table,
+    <table.Text wrap="truncate-end">
+      {head}
+      <table.Text dimColor> finished</table.Text>
+    </table.Text>,
+    look.noticeColor,
+  )
+}
+
+/**
+ * The settings pane: a row per choice, then a sample chat drawn with the real
+ * rows: the logo, your prompt, the typing bubble, the turn's work, Claude's
+ * reply with code and a table, and a subagent's notice.
+ */
 export function registerPane(on: On, context: Context) {
   on('ui.render', { component: 'Pane', requestId: PANE_ID, surface: 'terminal' }, async ($, e) => {
     const table = $.ui.resolve(e)
@@ -142,20 +277,8 @@ export function registerPane(on: On, context: Context) {
     const columns = e.props.bodyColumns
     const shown = await Promise.all(ROWS.map(row => shownValue($, context, row.kind)))
 
-    const sample = (text: string, label: string, speaker: typeof look.user, side: 'left' | 'right', share: number) => {
-      const width = bubbleWidth(text, label, columns, share)
-
-      return bubble(table, {
-        look,
-        speaker,
-        label,
-        name: label,
-        width,
-        side,
-        chatWidth: columns,
-        body: segmentsBody(table, splitSegments(text), look.codeBackground, width - BUBBLE_INSET, null, diagramColours(look)),
-      })
-    }
+    const nickname = nicknameOf(SAMPLE_AGENT.id)
+    const art = charroArt(context.settings.sombrero, context.settings.bigote)
 
     return (
       <Box flexDirection="column" width={columns}>
@@ -180,12 +303,30 @@ export function registerPane(on: On, context: Context) {
             </Box>
           )
         })}
-        <Text dimColor>{'─'.repeat(columns)}</Text>
-        {sample(SAMPLE_USER, look.labels.user, look.user, look.userSide, USER_SHARE)}
-        {sample(SAMPLE_CLAUDE, look.labels.claude, look.claude, 'left', ASSISTANT_SHARE)}
         <Button key="close" plain dimColor onPress={() => closePane($)}>
           {HINT}
         </Button>
+        <Text dimColor>{'─'.repeat(columns)}</Text>
+        {charroCard(table, look, art, SAMPLE_WELCOME, columns)}
+        {sampleBubble(table, look, {
+          segments: splitSegments(SAMPLE_USER),
+          label: look.labels.user,
+          speaker: look.user,
+          side: look.userSide,
+          share: USER_SHARE,
+          columns,
+        })}
+        {sampleTyping(table, look, await read($, writing), columns)}
+        {sampleWork(table, look, nickname, columns)}
+        {sampleBubble(table, look, {
+          segments: splitSegments(SAMPLE_CLAUDE),
+          label: look.labels.claude,
+          speaker: look.claude,
+          side: 'left',
+          share: ASSISTANT_SHARE,
+          columns,
+        })}
+        {sampleNotice(table, look, nickname)}
       </Box>
     )
   }).catch((_, e, next) => next(e))

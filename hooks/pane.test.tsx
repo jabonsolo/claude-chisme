@@ -1,6 +1,7 @@
 import { expect, test } from 'claude-code/testing'
 import type { TestBody } from 'claude-code/testing'
 
+import { nicknameOf } from './nicknames'
 import { paneAction } from './pane'
 import { engineDraws, runChat } from './test-kit'
 import { STYLE_NAMES, THEME_NAMES } from './themes'
@@ -55,6 +56,49 @@ test('the pane lists every choice with auto resolved, and a sample', async ($, o
   expect(await ui.find({ type: 'Text', text: /^ on $/ })).toBeTruthy()
   expect(await ui.find({ type: 'Text', text: /^◉ You $/ })).toBeTruthy()
   expect(await ui.find({ type: 'Text', text: /^✻ Claude $/ })).toBeTruthy()
+  await ui.unmount()
+})
+
+test('the pane sample shows the logo, typing, work, a code and table reply, and a notice', async ($, on) => {
+  paneSetup(on)
+  const ui = await $.ui.mount(PANE)
+
+  expect(await ui.find({ type: 'Text', text: '▗███▖' })).toBeTruthy()
+  expect(await ui.find({ type: 'Text', text: /sample chat/ })).toBeTruthy()
+  expect(await ui.find({ type: 'Client' })).toBeTruthy()
+  expect(await ui.find({ type: 'Text', text: /✎ \.gitlab-ci\.yml \+2 −1/ })).toBeTruthy()
+  expect(await ui.find({ type: 'Code', text: /npm run lint -- --fix/ })).toBeTruthy()
+  expect(await ui.find({ type: 'Text', text: /passed/ })).toBeTruthy()
+  expect((await ui.find({ type: 'Text', text: /Map the CI config/ }))?.text).toBe(`${nicknameOf('chisme-pane-sample')} · Map the CI config finished`)
+  // Tool rows are hidden by default, so no tool line or subagent bubble.
+  expect(await ui.find({ type: 'Text', text: /⚙ Read/ })).toBeFalsy()
+  await ui.unmount()
+})
+
+test('compact tool rows add a tool line and a subagent bubble to the sample', { options: { toolRows: 'compact' } }, async ($, on) => {
+  paneSetup(on)
+  const ui = await $.ui.mount(PANE)
+
+  expect(await ui.find({ type: 'Text', text: /⚙ Read · \.gitlab-ci\.yml/ })).toBeTruthy()
+  expect(await ui.find({ type: 'Text', text: /Map the CI config  ✓ done/ })).toBeTruthy()
+  await ui.unmount()
+})
+
+test('nicknames off: the sample notice keeps the engine wording', { options: { agentNicknames: 'off' } }, async ($, on) => {
+  paneSetup(on)
+  const ui = await $.ui.mount(PANE)
+
+  expect((await ui.find({ type: 'Text', text: /Map the CI config/ }))?.text).toBe('Agent "Map the CI config" finished')
+  await ui.unmount()
+})
+
+test('the plain typing design shows the spinner word, not a bubble', async ($, on) => {
+  paneSetup(on)
+  await runChat($, 'writing plain')
+  const ui = await $.ui.mount(PANE)
+
+  expect(await ui.find({ type: 'Text', text: '✻ writing…' })).toBeTruthy()
+  expect(await ui.find({ type: 'Client' })).toBeFalsy()
   await ui.unmount()
 })
 

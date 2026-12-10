@@ -16,7 +16,7 @@ Each `hooks/<name>.ts(x)` has its tests beside it, in `hooks/<name>.test.ts(x)`.
 - `hooks/tools.tsx`: tool calls, their results and runs of them.
 - `hooks/typing.tsx`: the held reply text, the typing bubble and the spinner's words.
 - `hooks/chat-command.ts`: `/chisme` and its subcommands, and `applyChoice`, the one path a subcommand and the pane both set a choice through.
-- `hooks/pane.tsx`: the settings pane, its rows, keys and sample.
+- `hooks/pane.tsx`: the settings pane, its rows and keys, and a sample chat drawn with the real rows.
 - `hooks/system.tsx`: the logo card, the question bubble, the background hint and status pills.
 - `hooks/charro.ts`: the charro logo's sombreros and bigotes as pixel art, and how they become coloured glyphs.
 - `hooks/origins.ts`: where a user-role message came from, and so where it is drawn.

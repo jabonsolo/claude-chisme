@@ -10,7 +10,7 @@ Long sessions read like a conversation: your prompts and Claude's replies are bu
 | --- | --- |
 | ![A diff chip opened under a prompt](docs/diff.png) | ![The typing bubble while Claude writes](docs/typing.png) |
 | **A Mermaid block drawn as its diagram** | **The settings pane, on a light base** |
-| ![A reply with a CI pipeline flowchart drawn in box-drawing characters](docs/mermaid.png) | ![The /chisme settings pane beside the transcript, with a sample prompt and reply in light colours](docs/pane-light.png) |
+| ![A reply with a CI pipeline flowchart drawn in box-drawing characters](docs/mermaid.png) | ![The /chisme settings pane beside the transcript, with a sample chat in light colours: logo, prompt, typing bubble, diff chip, a reply with code and a table, and a subagent notice](docs/pane-sample-light.png) |
 
 ## Installing
 
@@ -86,7 +86,7 @@ It changes only what the terminal draws: what the model reads and what the trans
 
 ## Command
 
-- `/chisme`: open the settings pane, docked beside the transcript (under it in the classic renderer). One row per choice: **Chat** (on or off), **Theme**, **Style**, **Base** and **Typing**, each `‹ value ›`, `auto` shown with what it resolved to. Below the rows, a sample prompt and reply are drawn with the real bubbles in the look you have picked. ↑ ↓ move the highlight, ← → (or Enter, space) change the value and wrap round, Esc or `q` close. In fullscreen, a click on a row highlights it, on `‹` or `›` changes its value, on the last line closes the pane. A change applies at once, the same as the matching subcommand below, and is kept across sessions.
+- `/chisme`: open the settings pane, docked beside the transcript (under it in the classic renderer). One row per choice: **Chat** (on or off), **Theme**, **Style**, **Base** and **Typing**, each `‹ value ›`, `auto` shown with what it resolved to. Below the rows, a sample chat is drawn with the real rows in the look you have picked: the logo, a prompt, the typing bubble in its design, a diff chip (with **Tool calls** set to `compact`, a tool line and a subagent bubble too), a reply with code and a table, and a subagent's finish notice. ↑ ↓ move the highlight, ← → (or Enter, space) change the value and wrap round, Esc or `q` close. In fullscreen, a click on a row highlights it, on `‹` or `›` changes its value, on the last line closes the pane. A change applies at once, the same as the matching subcommand below, and is kept across sessions.
 - `/chisme help`: print the usage.
 - `/chisme on`, `/chisme off`, `/chisme toggle`: set the chat view, or flip it.
 - `/chisme theme`: list the themes, the current one marked.
