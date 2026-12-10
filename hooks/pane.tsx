@@ -275,7 +275,7 @@ const sampleNotice = (table: Table, look: Look, nickname: string) => {
   return notification(
     table,
     <table.Text wrap="truncate-end">
-      {head}
+      {`${look.agent.avatar} ${head}`}
       <table.Text dimColor> finished</table.Text>
     </table.Text>,
     look.noticeColor,
@@ -285,8 +285,9 @@ const sampleNotice = (table: Table, look: Look, nickname: string) => {
 
 /**
  * The settings pane: a row per choice, then a sample chat drawn with the real
- * rows: the logo, your prompt, the typing bubble, the turn's work, Claude's
- * reply with code, a table and a Mermaid diagram, and a subagent's notice.
+ * rows, in a turn's order: the logo, your prompt, the turn's work, a subagent's
+ * notice, the typing bubble, then Claude's reply with code, a table and a
+ * Mermaid diagram.
  */
 export function registerPane(on: On, context: Context) {
   on('ui.render', { component: 'Pane', requestId: PANE_ID, surface: 'terminal' }, async ($, e) => {
@@ -338,8 +339,9 @@ export function registerPane(on: On, context: Context) {
           share: USER_SHARE,
           columns: chatWidth,
         })}
-        {sampleTyping(table, look, await read($, writing), chatWidth)}
         {sampleWork(table, look, nickname, chatWidth)}
+        {sampleNotice(table, look, nickname)}
+        {sampleTyping(table, look, await read($, writing), chatWidth)}
         {sampleBubble(table, look, {
           segments: splitSegments(SAMPLE_CLAUDE),
           label: look.labels.claude,
@@ -348,7 +350,6 @@ export function registerPane(on: On, context: Context) {
           share: ASSISTANT_SHARE,
           columns: chatWidth,
         })}
-        {sampleNotice(table, look, nickname)}
       </Box>
     )
   }).catch((_, e, next) => next(e))

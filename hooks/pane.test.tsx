@@ -72,9 +72,28 @@ test('the pane sample shows the logo, typing, work, a code, table and diagram re
   const rows = (await ui.findAll({ type: 'Text' })).map(node => node.text)
   expect(rows.some(text => /lint/.test(text) && /▶/.test(text) && /test/.test(text))).toBe(true)
   expect(await ui.find({ type: 'Code', text: /graph LR/ })).toBeFalsy()
-  expect((await ui.find({ type: 'Text', text: /Map the CI config/ }))?.text).toBe('The Snoop · Map the CI config finished')
+  expect((await ui.find({ type: 'Text', text: /Map the CI config/ }))?.text).toBe('◆ The Snoop · Map the CI config finished')
   // Tool rows are hidden by default, so no tool line or subagent bubble.
   expect(await ui.find({ type: 'Text', text: /⚙ Read/ })).toBeFalsy()
+  await ui.unmount()
+})
+
+test('the pane sample follows a turn\'s order', async ($, on) => {
+  paneSetup(on)
+  const ui = await $.ui.mount(PANE)
+  const texts = (await ui.findAll({ type: 'Text' })).map(node => node.text)
+  const at = (pattern: RegExp) => texts.findIndex(text => pattern.test(text))
+  const [prompt, work, notice] = [at(/^◉ You $/), at(/✎ \.gitlab-ci\.yml/), at(/Map the CI config finished/)]
+  // The logo card also says Claude; after your prompt, the typing bubble's label comes first, then the reply's.
+  const labels = texts.flatMap((text, index) => (index > prompt && /^✻ Claude $/.test(text) ? [index] : []))
+
+  expect(labels).toHaveLength(2)
+  expect(prompt).toBeGreaterThanOrEqual(0)
+  expect(work).toBeGreaterThan(prompt)
+  expect(notice).toBeGreaterThan(work)
+  expect(labels[0]).toBeGreaterThan(notice)
+  expect(labels[1]).toBeGreaterThan(labels[0]!)
+  expect(texts[notice]).toBe('◆ The Snoop · Map the CI config finished')
   await ui.unmount()
 })
 
@@ -91,7 +110,7 @@ test('nicknames off: the sample notice keeps the engine wording', { options: { a
   paneSetup(on)
   const ui = await $.ui.mount(PANE)
 
-  expect((await ui.find({ type: 'Text', text: /Map the CI config/ }))?.text).toBe('Agent "Map the CI config" finished')
+  expect((await ui.find({ type: 'Text', text: /Map the CI config/ }))?.text).toBe('◆ Agent "Map the CI config" finished')
   await ui.unmount()
 })
 
