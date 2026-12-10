@@ -3,6 +3,7 @@ import type { RenderChildren } from 'claude-code'
 
 import { DEFAULT_BIGOTE, DEFAULT_SOMBRERO, artWidth, charroArt } from './charro'
 import type { ArtRun, Bigote, Sombrero } from './charro'
+import { bubble } from './bubbles'
 import { ASSISTANT_SHARE, AVATAR_COLUMNS, chatColumns } from './layout'
 import { BUBBLE_INSET } from './rows'
 import { lookOf } from './state'
@@ -143,18 +144,32 @@ const CLAUDE_ROWS = 3
 /** What the info lines beside the logo say; an empty version draws the name alone. */
 export type WelcomeProps = { version: string; model: string; plan: string; cwd: string; agent: string | null }
 
-/** The info lines beside the logo, as the engine writes them: name and version, model and plan, then agent and folder. */
-const welcomeInfo = ({ Box, Text }: Table, props: WelcomeProps, hatRows: number, room: number) => {
-  const modelLine = [props.model, props.plan].filter((part) => part !== '').join(' · ')
-  const placeLine = [props.agent === null ? '' : `@${props.agent}`, props.cwd].filter((part) => part !== '').join(' · ')
-
+/** The info lines' texts: name and version, model and plan, then agent and folder. */
+const infoLines = (props: WelcomeProps) => {
   const version = props.version === '' ? '' : ` v${props.version}`
-  const nameLine = `Claude Code${version}`
-  const widest = Math.max(...[nameLine, modelLine, placeLine].map((line) => Array.from(line).length))
+
+  return {
+    version,
+    nameLine: `Claude Code${version}`,
+    modelLine: [props.model, props.plan].filter((part) => part !== '').join(' · '),
+    placeLine: [props.agent === null ? '' : `@${props.agent}`, props.cwd].filter((part) => part !== '').join(' · '),
+  }
+}
+
+/** Columns the info lines take: their widest, cut to the room left. */
+const infoWidth = (props: WelcomeProps, room: number): number => {
+  const { nameLine, modelLine, placeLine } = infoLines(props)
+
+  return Math.min(room, Math.max(...[nameLine, modelLine, placeLine].map((line) => Array.from(line).length)))
+}
+
+/** The info lines beside the logo, as the engine writes them. */
+const welcomeInfo = ({ Box, Text }: Table, props: WelcomeProps, hatRows: number, room: number) => {
+  const { version, modelLine, placeLine } = infoLines(props)
 
   // A fixed width keeps the card hugging its lines; the room left cuts a longer line.
   return (
-    <Box flexDirection="column" flexShrink={0} width={Math.min(widest, room)} marginTop={hatRows}>
+    <Box flexDirection="column" flexShrink={0} width={infoWidth(props, room)} marginTop={hatRows}>
       <Text wrap="truncate-end">
         <Text weight="bold">Claude Code</Text>
         {version === '' ? null : <Text dimColor>{version}</Text>}
@@ -175,6 +190,7 @@ export const charroCard = (table: Table, look: Look, art: ArtRun[][], props: Wel
   }
 
   const { Box, Text } = table
+  const room = columns - CARD_INSET - artWidth(art) - LOGO_GAP
   const logo = (
     <Box flexDirection="row">
       <Box flexDirection="column" flexShrink={0}>
@@ -187,11 +203,24 @@ export const charroCard = (table: Table, look: Look, art: ArtRun[][], props: Wel
         ))}
       </Box>
       <Box width={LOGO_GAP} flexShrink={0} />
-      {welcomeInfo(table, props, art.length - CLAUDE_ROWS, columns - CARD_INSET - artWidth(art) - LOGO_GAP)}
+      {welcomeInfo(table, props, art.length - CLAUDE_ROWS, room)}
     </Box>
   )
 
-  return logoCard(table, look, logo)
+  // A log has no box to hold the art: it keeps the plain card.
+  if (look.style === 'log') {
+    return logoCard(table, look, logo)
+  }
+
+  return bubble(table, {
+    look,
+    speaker: look.claude,
+    label: look.labels.claude,
+    width: artWidth(art) + LOGO_GAP + infoWidth(props, room) + BUBBLE_INSET,
+    side: 'left',
+    chatWidth: chatColumns(columns, look.maxWidth),
+    body: logo,
+  })
 }
 
 /** The rows around the chat: the logo, the question dialog, progress hints and status notices. */

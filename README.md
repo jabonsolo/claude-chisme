@@ -57,7 +57,7 @@ To run it from a copy of this folder instead, start Claude Code with `claude --p
 - File changes: a finished Edit, Write or NotebookEdit folds into its diff chip on a thin teal bar over a tinted fill (`› ✎ …/hooks/register.tsx +12 −4`, `+40 new` for a new file); a click opens the diff, added lines green and removed ones red.
 - Notifications: a background task's notice and a slash command's output draw on the left, in line with the bubbles, on a thin slate grey bar (`▎`) over a tinted fill (`▎ Background command completed`). A notice is one line: what ran, then how it ended (a subagent's notice starts with the agent's avatar and names its nickname: `◆ The Snoop · Answer 2+2 finished`), dim, or amber for a non-zero exit or a failed task. A command's output keeps its markdown, and its code blocks are highlighted and numbered like Claude's. A failed command keeps the normal row.
 - AskUserQuestion: a small Claude bubble above Claude Code's own question dialog (`A question for you, below:`); the questions and choices stay Claude Code's.
-- The welcome logo sits in a Claude card, its name in the top border. Claude wears the sombrero and bigote picked with `/chisme`, and is plain with both `ninguno`.
+- The welcome logo sits in a Claude bubble, drawn in the bubble style (a log keeps the bordered card). Claude wears the sombrero and bigote picked with `/chisme`, and is plain with both `ninguno`.
 - The run-in-background hint under a running call, and the status lines under the logo, draw as small filled pills.
 - Long messages fold after 15 lines, with `… +N lines (ctrl+o to see all)`.
 - While Claude writes a reply, an animated typing bubble stands in for the spinner (`/chisme writing` lists the designs: dots, shimmer, quill, ghost, plain; a click on the bubble moves to the next). The reply's text is held back and drawn straight into its bubble once the block is done, never streamed raw first. It is held only while every surface showing the session is a terminal: with an app attached (desktop, VS Code, a phone) replies stream as usual. A reply cut off mid-block (an interrupt, a failed request) keeps the text written so far. Otherwise the spinner reads "Claude is typing…" or "Claude is working…" (each theme has its own words).
@@ -147,6 +147,8 @@ The shape a message is drawn in, apart from its colours. `/chisme style auto` (t
 - **bar:** Slack style; a bar in the speaker's colour, a bold name line, the text, no box.
 - **shadow:** bordered window with a `░` drop shadow down and right.
 - **log:** IRC style; the name, then the text on the same line, everyone on the left, no gaps.
+
+The welcome card follows the style too, in Claude's colours; a log keeps the bordered card, as the art needs a box.
 
 Themes and styles live in `hooks/themes.ts`: add a theme to `PALETTES` and it shows in the list. The shapes are drawn in `hooks/bubbles.tsx`.
 

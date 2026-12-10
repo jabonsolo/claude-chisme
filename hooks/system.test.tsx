@@ -177,3 +177,34 @@ test('chisme off keeps the plain logo', async ($, on) => {
   expect(await ui.find({ type: 'Text', text: /✻ Claude/ })).toBeFalsy()
   await ui.unmount()
 })
+
+test('the logo card follows the bubble style', async ($, on) => {
+  engineDraws(on)
+  mock.store(on)
+  const ui = await $.ui.mount(WELCOME)
+  const bordered = async () => (await ui.findAll({ type: 'Box' })).some(box => box.props.borderStyle !== undefined)
+
+  await runChat($, 'style shadow')
+  expect(await ui.find({ type: 'Text', text: /░/ })).toBeTruthy()
+  expect(await bordered()).toBe(true)
+
+  await runChat($, 'style pill')
+  expect(await ui.find({ type: 'Text', text: /^▄+$/ })).toBeTruthy()
+  expect(await bordered()).toBe(false)
+
+  await runChat($, 'style bar')
+  expect(await bordered()).toBe(false)
+  expect(await ui.find({ type: 'Text', text: '▐▛███▜▌' })).toBeTruthy()
+  await ui.unmount()
+})
+
+test('a log keeps the plain card around the logo', async ($, on) => {
+  engineDraws(on)
+  mock.store(on)
+  await runChat($, 'style log')
+  const ui = await $.ui.mount(WELCOME)
+
+  expect((await ui.findAll({ type: 'Box' })).some(box => box.props.borderStyle !== undefined)).toBe(true)
+  expect(await ui.find({ type: 'Text', text: '▐▛███▜▌' })).toBeTruthy()
+  await ui.unmount()
+})
