@@ -121,8 +121,9 @@ export function registerTools(on: On, { settings }: Context) {
 
       if (AGENT_TOOLS.has(e.props.tool)) {
         const input = asRecord(e.props.input)
-        const kind = typeof input.subagent_type === 'string' ? input.subagent_type : look.labels.agent
-        const name = (await read($, agents))[e.props.tool_use_id] ?? roleOf(typeof input.subagent_type === 'string' ? input.subagent_type : undefined)
+        const type = typeof input.subagent_type === 'string' ? input.subagent_type : undefined
+        const kind = type ?? look.labels.agent
+        const name = (await read($, agents))[e.props.tool_use_id] ?? roleOf(type)
         const label = look.agentNicknames ? viaLabel(name, kind) : kind
         const task = typeof input.description === 'string' ? input.description : ''
         const text = task === '' ? '✓ done' : `${task}  ✓ done`

@@ -17,7 +17,7 @@ export type Settings = {
   toolColor: string
   /** hidden: finished tool rows draw nothing; compact: one dim line each. */
   toolRows: 'hidden' | 'compact'
-  /** Whether subagents draw under a funny nickname. */
+  /** Whether subagents draw under a role nickname (The Snoop · Explore). */
   agentNicknames: boolean
   /** The hat on Claude in the welcome logo; ninguno: none. */
   sombrero: Sombrero

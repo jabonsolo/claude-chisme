@@ -228,7 +228,23 @@ test('a bubble with no recorded call shows its bare role', { options: { toolRows
   await ui.unmount()
 })
 
-test('agent nicknames off keeps the plain type', { options: { toolRows: 'compact', agentNicknames: 'off' } }, async ($, on) => {
+test('a failed nickname record toasts and the call still completes', async ($, on) => {
+  const toasts: (string | undefined)[] = []
+  on('state.set', { plugin: 'chisme', key: 'agents' }, () => ({ deny: 'disk full' }))
+  on('ui.toast', (_, e) => {
+    toasts.push(e.text)
+
+    return { value: undefined }
+  })
+  on('tool.call', () => ({ result: { text: 'done' } }))
+
+  const result = await callAgent($, 'toolu_fail', 'Explore')
+
+  expect(result).toEqual({ result: { text: 'done' } })
+  expect(toasts).toEqual(["chisme: could not record a subagent's nickname (chisme: $.state.set: disk full)."])
+})
+
+test('agent nicknames off keeps the plain type',{ options: { toolRows: 'compact', agentNicknames: 'off' } }, async ($, on) => {
   engineDraws(on)
   const props = { ...TOOL_USE.props, tool_use_id: 'toolu_nick', tool: 'Agent', input: { description: 'Find the CI config', subagent_type: 'Explore', prompt: 'x' } }
   const ui = await $.ui.mount({ ...TOOL_USE, requestId: 'toolu_nick', props })
