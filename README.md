@@ -109,31 +109,20 @@ A theme sets the bubbles' colours, fills, avatars and names, the border style, w
 
 ![The same chat in each of the 8 themes, dark and light side by side](docs/themes-dark-light.gif)
 
-| Theme | Look | Style |
-| --- | --- | --- |
-| `classic` | The `/config` colours (default) | card |
-| `neon` | Synthwave pink and cyan, bold borders | shadow |
-| `phosphor` | Green CRT, `you@tty`, amber errors | bar |
-| `sakura` | Cherry blossom pinks and lilac | pill |
-| `frost` | Arctic blues and aurora violet | tail |
-| `ember` | Campfire oranges | pill |
-| `noir` | Black and white, double frames, one red | shadow |
-| `irc` | No fills, `+--+` frames, `<nick>`s with modes | log |
+| Theme | Dark | Light | Style |
+| --- | --- | --- | --- |
+| `classic` | The `/config` colours (default) | Pale blue, peach and lilac fills | card |
+| `neon` | Synthwave pink and cyan, bold borders | Deep magenta and teal on pale fills | shadow |
+| `phosphor` | Green CRT, `you@tty`, amber errors | Brown and amber ink on paper | bar |
+| `sakura` | Cherry blossom pinks and lilac | Pale pink fills, dark rose text | pill |
+| `frost` | Arctic blues and aurora violet | Pale blue fills, deep blue text | tail |
+| `ember` | Campfire oranges | Pale peach fills, dark orange text | pill |
+| `noir` | Black and white, double frames, one red | Black ink on white and pale grey | shadow |
+| `irc` | No fills, `+--+` frames, `<nick>`s with modes | No fills, darker nick colours | log |
 
 ## Light and dark
 
 Every theme has a set of colours for a dark terminal and one for a light terminal; glyphs, names, borders, bubble style and spinner words are the same in both. By default the mod follows Claude Code's own theme (`/config`, Theme): `light`, `light-daltonized` and `light-ansi` draw the light colours, any other draws the dark ones, and a change of theme redraws at once. If the theme can't be read, the mod draws for dark and shows a toast. `/chisme base dark` or `light` overrides that.
-
-| Theme | Light colours |
-| --- | --- |
-| `classic` | Pale blue, peach and lilac fills |
-| `neon` | Deep magenta and teal on pale fills |
-| `phosphor` | Brown and amber ink on paper |
-| `sakura` | Pale pink fills, dark rose text |
-| `frost` | Pale blue fills, deep blue text |
-| `ember` | Pale peach fills, dark orange text |
-| `noir` | Black ink on white and pale grey |
-| `irc` | No fills, darker nick colours |
 
 Text colours keep a contrast of 4.5 or more against their fill (or the terminal's own background, assumed `#1e1e1e` dark and `#ffffff` light), borders and bars 3 or more.
 
