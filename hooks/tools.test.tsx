@@ -244,7 +244,7 @@ test('a failed nickname record toasts and the call still completes', async ($, o
   expect(toasts).toEqual(["chisme: could not record a subagent's nickname (chisme: $.state.set: disk full)."])
 })
 
-test('agent nicknames off keeps the plain type',{ options: { toolRows: 'compact', agentNicknames: 'off' } }, async ($, on) => {
+test('agent nicknames off keeps the plain type', { options: { toolRows: 'compact', agentNicknames: 'off' } }, async ($, on) => {
   engineDraws(on)
   const props = { ...TOOL_USE.props, tool_use_id: 'toolu_nick', tool: 'Agent', input: { description: 'Find the CI config', subagent_type: 'Explore', prompt: 'x' } }
   const ui = await $.ui.mount({ ...TOOL_USE, requestId: 'toolu_nick', props })
