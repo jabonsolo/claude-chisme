@@ -58,7 +58,7 @@ test('the pane lists every choice with auto resolved, and a sample', async ($, o
   await ui.unmount()
 })
 
-test('the pane sample shows the logo, typing, work, a code and table reply, and a notice', async ($, on) => {
+test('the pane sample shows the logo, typing, work, a code, table and diagram reply, and a notice', async ($, on) => {
   paneSetup(on)
   const ui = await $.ui.mount(PANE)
 
@@ -68,6 +68,10 @@ test('the pane sample shows the logo, typing, work, a code and table reply, and 
   expect(await ui.find({ type: 'Text', text: /✎ \.gitlab-ci\.yml \+2 −1/ })).toBeTruthy()
   expect(await ui.find({ type: 'Code', text: /npm run lint -- --fix/ })).toBeTruthy()
   expect(await ui.find({ type: 'Text', text: /passed/ })).toBeTruthy()
+  // The Mermaid block fits the pane, so it is drawn as its diagram, not its code.
+  const rows = (await ui.findAll({ type: 'Text' })).map(node => node.text)
+  expect(rows.some(text => /lint/.test(text) && /▶/.test(text) && /test/.test(text))).toBe(true)
+  expect(await ui.find({ type: 'Code', text: /graph LR/ })).toBeFalsy()
   expect((await ui.find({ type: 'Text', text: /Map the CI config/ }))?.text).toBe('The Snoop · Map the CI config finished')
   // Tool rows are hidden by default, so no tool line or subagent bubble.
   expect(await ui.find({ type: 'Text', text: /⚙ Read/ })).toBeFalsy()

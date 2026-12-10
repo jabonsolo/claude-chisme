@@ -44,6 +44,11 @@ const SAMPLE_CLAUDE = [
   '| ---- | ------ |',
   '| lint | failed |',
   '| test | passed |',
+  '',
+  '```mermaid',
+  'graph LR',
+  'A[lint] -->|fix| B[test]',
+  '```',
 ].join('\n')
 // The sample subagent: one nickname for its bubble and its finish notice.
 const SAMPLE_AGENT = { kind: 'Explore', task: 'Map the CI config' }
@@ -279,7 +284,7 @@ const sampleNotice = (table: Table, look: Look, nickname: string) => {
 /**
  * The settings pane: a row per choice, then a sample chat drawn with the real
  * rows: the logo, your prompt, the typing bubble, the turn's work, Claude's
- * reply with code and a table, and a subagent's notice.
+ * reply with code, a table and a Mermaid diagram, and a subagent's notice.
  */
 export function registerPane(on: On, context: Context) {
   on('ui.render', { component: 'Pane', requestId: PANE_ID, surface: 'terminal' }, async ($, e) => {
