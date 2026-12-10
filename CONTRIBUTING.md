@@ -9,6 +9,8 @@ claude plugin validate .
 claude plugin test .
 ```
 
+Each `hooks/<name>.ts(x)` has its tests beside it, in `hooks/<name>.test.ts(x)`. Fixtures shared by several test files live in `hooks/test-kit.tsx`, which the runner does not run.
+
 - `hooks/register.tsx`: loads the settings and the stored choices, then registers each part.
 - `hooks/messages.tsx`: your prompts, Claude's replies, notices, command output and turn times.
 - `hooks/tools.tsx`: tool calls, their results and runs of them.
