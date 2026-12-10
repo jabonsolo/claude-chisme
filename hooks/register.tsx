@@ -28,61 +28,96 @@ export { baseList, outfitList, parseChat, pickBase, pickOutfit, pickStyle, pickT
 export type { ChatCommand } from './chat-command'
 export { WRITING } from './typing'
 
-// The choices made in an earlier session, from the store; one set here already wins.
+/**
+ * The choices made in an earlier session, from the store; one set here already
+ * wins. Every read goes out at once and every write lands together, so the
+ * rows drawn before it redraw once, not once per choice.
+ */
 async function restoreChoices($: EngineInterface): Promise<void> {
-  const stored = await $.store.get(THEME_KEY)
+  const [
+    ,
+    storedTheme,
+    storedStyle,
+    storedBase,
+    storedWriting,
+    storedSombrero,
+    storedBigote,
+    currentTheme,
+    currentStyle,
+    currentBase,
+    currentWriting,
+    currentSombrero,
+    currentBigote,
+  ] = await Promise.all([
+    detectBase($),
+    $.store.get(THEME_KEY),
+    $.store.get(STYLE_KEY),
+    $.store.get(BASE_KEY),
+    $.store.get(WRITING_KEY),
+    $.store.get(SOMBRERO_KEY),
+    $.store.get(BIGOTE_KEY),
+    read($, theme),
+    read($, bubbleStyle),
+    read($, baseChoice),
+    read($, writing),
+    read($, sombrero),
+    read($, bigote),
+  ])
+  const writes: Promise<unknown>[] = []
 
-  if (isTheme(stored) && (await read($, theme)) === DEFAULT_THEME) {
-    await update($, theme, () => stored)
+  if (isTheme(storedTheme) && currentTheme === DEFAULT_THEME) {
+    writes.push(update($, theme, () => storedTheme))
   }
 
-  const storedStyle = await $.store.get(STYLE_KEY)
-
-  if (isStyle(storedStyle) && (await read($, bubbleStyle)) === AUTO_STYLE) {
-    await update($, bubbleStyle, () => storedStyle)
+  if (isStyle(storedStyle) && currentStyle === AUTO_STYLE) {
+    writes.push(update($, bubbleStyle, () => storedStyle))
   }
 
-  const storedBase = await $.store.get(BASE_KEY)
-
-  if (isBaseChoice(storedBase) && (await read($, baseChoice)) === AUTO_BASE) {
-    await update($, baseChoice, () => storedBase)
+  if (isBaseChoice(storedBase) && currentBase === AUTO_BASE) {
+    writes.push(update($, baseChoice, () => storedBase))
   }
 
-  await detectBase($)
-
-  const storedWriting = await $.store.get(WRITING_KEY)
-
-  if (isWritingDesign(storedWriting) && (await read($, writing)) === DEFAULT_WRITING) {
-    await update($, writing, () => storedWriting)
+  if (isWritingDesign(storedWriting) && currentWriting === DEFAULT_WRITING) {
+    writes.push(update($, writing, () => storedWriting))
   }
 
-  const storedSombrero = await $.store.get(SOMBRERO_KEY)
-
-  if (isSombrero(storedSombrero) && (await read($, sombrero)) === DEFAULT_SOMBRERO) {
-    await update($, sombrero, () => storedSombrero)
+  if (isSombrero(storedSombrero) && currentSombrero === DEFAULT_SOMBRERO) {
+    writes.push(update($, sombrero, () => storedSombrero))
   }
 
-  const storedBigote = await $.store.get(BIGOTE_KEY)
-
-  if (isBigote(storedBigote) && (await read($, bigote)) === DEFAULT_BIGOTE) {
-    await update($, bigote, () => storedBigote)
+  if (isBigote(storedBigote) && currentBigote === DEFAULT_BIGOTE) {
+    writes.push(update($, bigote, () => storedBigote))
   }
+
+  await Promise.all(writes)
 }
+
+const reasonOf = (error: unknown): string => (error instanceof Error ? error.message : String(error))
 
 export const register: Register = (on, options) => {
   const context: Context = { settings: readSettings(options), loadedAt: undefined }
 
   on('session.start', async ($, e, next) => {
     context.loadedAt = await $.clock.now()
-    await $.command.register({
-      name: 'chisme',
-      description: "Chat bubble settings: /chisme opens a pane for the theme, bubble style, base, typing design and the logo's sombrero and bigote; /chisme help lists the subcommands",
-      argumentHint: '[help|on|off|toggle|theme <name|next|random>|style <name|auto|next|random>|base <auto|dark|light>|writing <name|next>|sombrero <name|next>|bigote <name|next>]',
-    })
+    // Registering and restoring run beside core's own start: the rows draw
+    // before session.start anyway, so nothing waits on them.
+    const starting = Promise.allSettled([
+      $.command.register({
+        name: 'chisme',
+        description: "Chat bubble settings: /chisme opens a pane for the theme, bubble style, base, typing design and the logo's sombrero and bigote; /chisme help lists the subcommands",
+        argumentHint: '[help|on|off|toggle|theme <name|next|random>|style <name|auto|next|random>|base <auto|dark|light>|writing <name|next>|sombrero <name|next>|bigote <name|next>]',
+      }),
+      restoreChoices($),
+    ])
+    const result = await next(e)
 
-    await restoreChoices($)
+    for (const outcome of await starting) {
+      if (outcome.status === 'rejected') {
+        $.ui.toast(`chisme: could not finish starting (${reasonOf(outcome.reason)}); /chisme may be missing or your choices not restored.`)
+      }
+    }
 
-    return next(e)
+    return result
   })
 
   // A /clear or a resume binds a session whose state starts empty, and no

@@ -116,6 +116,36 @@ test('a sombrero and bigote chosen in an earlier session come back at start', as
   await ui.unmount()
 })
 
+test('a failed restore at start toasts and the start still settles', async ($, on) => {
+  const toasts: (string | undefined)[] = []
+  baseSession(on, { theme: 'noir' })
+  on('config.list', () => ({ value: [themeRow('dark')] }))
+  on('state.set', { plugin: 'chisme', key: 'theme' }, () => ({ deny: 'disk full' }))
+  on('ui.toast', (_, e) => {
+    toasts.push(e.text)
+
+    return { value: undefined }
+  })
+
+  expect(await startSession($)).toEqual({ cwd: '/' })
+  expect(toasts).toHaveLength(1)
+  expect(toasts[0]).toMatch(/^chisme: could not finish starting \(.*disk full\)/)
+})
+
+test('an unchanged base writes nothing at start', async ($, on) => {
+  const written: unknown[] = []
+  baseSession(on, {})
+  on('config.list', () => ({ value: [themeRow('dark')] }))
+  on('state.set', { plugin: 'chisme', key: 'detectedBase' }, (_, e, next) => {
+    written.push(e.value)
+
+    return next(e)
+  })
+  await startSession($)
+
+  expect(written).toEqual([])
+})
+
 // The kit answers no session.load with a new id (only core does), so a /clear's
 // restore is checked live; here, a vetoed swap re-reads nothing.
 test('a refused session swap leaves the choices alone', async ($, on) => {

@@ -1,4 +1,4 @@
-import { atom, update } from 'claude-code'
+import { atom, read, update } from 'claude-code'
 import type { EngineInterface } from 'claude-code'
 
 import { baseOfTheme } from './themes'
@@ -20,7 +20,12 @@ export async function detectBase($: EngineInterface): Promise<void> {
   try {
     const rows = await $.config.list()
     const row = rows.find(each => each.key === THEME_ROW)
-    await update($, detectedBase, () => baseOfTheme(row?.value))
+    const base = baseOfTheme(row?.value)
+
+    // An unchanged base writes nothing: a write redraws every row.
+    if ((await read($, detectedBase)) !== base) {
+      await update($, detectedBase, () => base)
+    }
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error)
     $.ui.toast(`chisme: could not read Claude Code's theme (${reason}); drawing for a dark terminal.`)
