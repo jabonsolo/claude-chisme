@@ -29,6 +29,8 @@ declare module 'claude-code' {
       remote: string[]
       /** Subagent hand-back reports, whitespace collapsed, newest last, to hide their rows. */
       handbacks: string[]
+      /** Subagent nicknames by the id of the call that started each, in order given. */
+      agents: Record<string, string>
     }
   }
 }

@@ -1,7 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 import type { TestBody } from 'claude-code/testing'
 
-import { nicknameOf } from './nicknames'
 import { paneAction } from './pane'
 import { engineDraws, runChat } from './test-kit'
 import { STYLE_NAMES, THEME_NAMES } from './themes'
@@ -69,7 +68,7 @@ test('the pane sample shows the logo, typing, work, a code and table reply, and 
   expect(await ui.find({ type: 'Text', text: /✎ \.gitlab-ci\.yml \+2 −1/ })).toBeTruthy()
   expect(await ui.find({ type: 'Code', text: /npm run lint -- --fix/ })).toBeTruthy()
   expect(await ui.find({ type: 'Text', text: /passed/ })).toBeTruthy()
-  expect((await ui.find({ type: 'Text', text: /Map the CI config/ }))?.text).toBe(`${nicknameOf('chisme-pane-sample')} · Map the CI config finished`)
+  expect((await ui.find({ type: 'Text', text: /Map the CI config/ }))?.text).toBe('The Snoop · Map the CI config finished')
   // Tool rows are hidden by default, so no tool line or subagent bubble.
   expect(await ui.find({ type: 'Text', text: /⚙ Read/ })).toBeFalsy()
   await ui.unmount()

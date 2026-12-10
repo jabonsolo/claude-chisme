@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
+import type { TestBody } from 'claude-code/testing'
 
-import { nicknameOf } from './nicknames'
 import { engineDraws, EDIT_OUTPUT } from './test-kit'
 
 const TOOL_USE = {
@@ -179,21 +179,52 @@ test('a finished subagent call draws as an agent bubble', { options: { toolRows:
   await ui.unmount()
 })
 
+const callAgent = async ($: Parameters<TestBody>[0], id: string, type?: string) =>
+  $.tool.call({ tool: 'Agent', tool_use_id: id, ...(type === undefined ? {} : { subagent_type: type }), description: 'Map the repo', prompt: 'x' })
+
+const agentProps = (id: string, type?: string) => ({
+  ...TOOL_USE.props,
+  tool_use_id: id,
+  tool: 'Agent',
+  input: { description: 'Find the CI config', ...(type === undefined ? {} : { subagent_type: type }), prompt: 'x' },
+})
+
 test('a finished subagent draws under its nickname', { options: { toolRows: 'compact' } }, async ($, on) => {
   engineDraws(on)
-  const props = { ...TOOL_USE.props, tool_use_id: 'toolu_nick', tool: 'Agent', input: { description: 'Find the CI config', subagent_type: 'Explore', prompt: 'x' } }
-  const ui = await $.ui.mount({ ...TOOL_USE, requestId: 'toolu_nick', props })
+  on('tool.call', () => ({ result: { text: 'done' } }))
+  await callAgent($, 'toolu_nick', 'Explore')
+  const ui = await $.ui.mount({ ...TOOL_USE, requestId: 'toolu_nick', props: agentProps('toolu_nick', 'Explore') })
 
-  expect(await ui.find({ type: 'Text', text: new RegExp(`^◆ ${nicknameOf('toolu_nick')} · Explore $`) })).toBeTruthy()
+  expect(await ui.find({ type: 'Text', text: /^◆ The Snoop · Explore $/ })).toBeTruthy()
   await ui.unmount()
 })
 
 test('a subagent with no type is nicknamed under the agent label', { options: { toolRows: 'compact' } }, async ($, on) => {
   engineDraws(on)
-  const props = { ...TOOL_USE.props, tool_use_id: 'toolu_nick', tool: 'Agent', input: { description: 'Find the CI config', prompt: 'x' } }
-  const ui = await $.ui.mount({ ...TOOL_USE, requestId: 'toolu_nick', props })
+  on('tool.call', () => ({ result: { text: 'done' } }))
+  await callAgent($, 'toolu_nick')
+  const ui = await $.ui.mount({ ...TOOL_USE, requestId: 'toolu_nick', props: agentProps('toolu_nick') })
 
-  expect(await ui.find({ type: 'Text', text: new RegExp(`^◆ ${nicknameOf('toolu_nick')} · Agent $`) })).toBeTruthy()
+  expect(await ui.find({ type: 'Text', text: /^◆ The Rando · Agent $/ })).toBeTruthy()
+  await ui.unmount()
+})
+
+test('a second Explore is The Snoop 2', { options: { toolRows: 'compact' } }, async ($, on) => {
+  engineDraws(on)
+  on('tool.call', () => ({ result: { text: 'done' } }))
+  await callAgent($, 'toolu_a', 'Explore')
+  await callAgent($, 'toolu_b', 'Explore')
+  const ui = await $.ui.mount({ ...TOOL_USE, requestId: 'toolu_b', props: agentProps('toolu_b', 'Explore') })
+
+  expect(await ui.find({ type: 'Text', text: /^◆ The Snoop 2 · Explore $/ })).toBeTruthy()
+  await ui.unmount()
+})
+
+test('a bubble with no recorded call shows its bare role', { options: { toolRows: 'compact' } }, async ($, on) => {
+  engineDraws(on)
+  const ui = await $.ui.mount({ ...TOOL_USE, requestId: 'toolu_nick', props: agentProps('toolu_nick', 'Explore') })
+
+  expect(await ui.find({ type: 'Text', text: /^◆ The Snoop · Explore $/ })).toBeTruthy()
   await ui.unmount()
 })
 

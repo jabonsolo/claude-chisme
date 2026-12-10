@@ -7,7 +7,7 @@ import { PANE_ID, applyChoice } from './chat-command'
 import type { ChoiceKind } from './chat-command'
 import { diagramColours } from './diagrams'
 import { ASSISTANT_SHARE, AVATAR_COLUMNS, USER_SHARE, bubbleWidth, chatColumns } from './layout'
-import { nicknameOf } from './nicknames'
+import { roleOf } from './nicknames'
 import { viaLabel } from './origins'
 import { BUBBLE_INSET, activityLine, notification, segmentsBody } from './rows'
 import { measureText, splitSegments } from './segments'
@@ -43,7 +43,7 @@ const SAMPLE_CLAUDE = [
   '| test | passed |',
 ].join('\n')
 // The sample subagent: one nickname for its bubble and its finish notice.
-const SAMPLE_AGENT = { id: 'chisme-pane-sample', kind: 'Explore', task: 'Map the CI config' }
+const SAMPLE_AGENT = { kind: 'Explore', task: 'Map the CI config' }
 const SAMPLE_TOOL = '⚙ Read · .gitlab-ci.yml'
 const SAMPLE_CHIP = '✎ .gitlab-ci.yml +2 −1'
 // The info lines beside the sample logo.
@@ -277,7 +277,7 @@ export function registerPane(on: On, context: Context) {
     const columns = e.props.bodyColumns
     const shown = await Promise.all(ROWS.map(row => shownValue($, context, row.kind)))
 
-    const nickname = nicknameOf(SAMPLE_AGENT.id)
+    const nickname = roleOf(SAMPLE_AGENT.kind)
     // The sample's chat is as wide as the real one could be here: the pane, capped by maxWidth.
     const chatWidth = chatColumns(columns, look.maxWidth)
     const art = charroArt(context.settings.sombrero, context.settings.bigote)

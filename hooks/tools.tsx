@@ -1,9 +1,9 @@
-import { atom, read } from 'claude-code'
+import { atom, read, update } from 'claude-code'
 
 import { bubble } from './bubbles'
 import { diffChip, diffStat } from './diffstat'
 import { USER_SHARE, bubbleWidth, chatColumns } from './layout'
-import { nicknameOf } from './nicknames'
+import { addAgent, roleOf } from './nicknames'
 import { viaLabel } from './origins'
 import {
   DEFAULT_COLUMNS,
@@ -26,6 +26,7 @@ import { callView } from './window'
 const isOff = atom({ plugin: 'chisme', key: 'isOff' } as const, false)
 const opened = atom({ plugin: 'chisme', key: 'opened' } as const, [] as string[])
 const scrolled = atom({ plugin: 'chisme', key: 'scrolled' } as const, {} as Record<string, number>)
+const agents = atom({ plugin: 'chisme', key: 'agents' } as const, {} as Record<string, string>)
 
 // File-changing calls draw as a diff chip; ctrl+o shows the diff itself.
 const FILE_TOOLS = new Set(['Edit', 'Write', 'MultiEdit', 'NotebookEdit'])
@@ -33,6 +34,26 @@ const AGENT_TOOLS = new Set(['Agent', 'Task'])
 
 /** Tool calls, their results and runs of them: hidden, folded or one line each. */
 export function registerTools(on: On, { settings }: Context) {
+  // A subagent's call is recorded as it starts, so each agent keeps one name.
+  on('tool.call', async ($, e, next) => {
+    const id = e.tool_use_id
+
+    if (AGENT_TOOLS.has(e.tool) && id !== undefined) {
+      const input = asRecord(e)
+      const type = typeof input.subagent_type === 'string' ? input.subagent_type : undefined
+      const name = typeof input.name === 'string' ? input.name : undefined
+
+      try {
+        await update($, agents, given => addAgent(given, id, type, name), { lasts: 'transcript' })
+      } catch (error) {
+        const reason = error instanceof Error ? error.message : String(error)
+        $.ui.toast(`chisme: could not record a subagent's nickname (${reason}).`)
+      }
+    }
+
+    return next(e)
+  })
+
   on(
     'ui.render',
     { component: 'ToolUse', surface: 'terminal' },
@@ -101,7 +122,8 @@ export function registerTools(on: On, { settings }: Context) {
       if (AGENT_TOOLS.has(e.props.tool)) {
         const input = asRecord(e.props.input)
         const kind = typeof input.subagent_type === 'string' ? input.subagent_type : look.labels.agent
-        const label = look.agentNicknames ? viaLabel(nicknameOf(e.props.tool_use_id), kind) : kind
+        const name = (await read($, agents))[e.props.tool_use_id] ?? roleOf(typeof input.subagent_type === 'string' ? input.subagent_type : undefined)
+        const label = look.agentNicknames ? viaLabel(name, kind) : kind
         const task = typeof input.description === 'string' ? input.description : ''
         const text = task === '' ? '✓ done' : `${task}  ✓ done`
 

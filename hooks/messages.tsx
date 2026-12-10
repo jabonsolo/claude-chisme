@@ -5,7 +5,7 @@ import { diagramColours } from './diagrams'
 import { foldText, formatClock, formatDuration } from './format'
 import { ASSISTANT_SHARE, AVATAR_COLUMNS, USER_SHARE, bubbleWidth, chatColumns } from './layout'
 import { shownText } from './links'
-import { nicknameOf, subagentHead } from './nicknames'
+import { FALLBACK_ROLE, subagentHead } from './nicknames'
 import { addHandback, addRemote, handbackReport, isHandbackText, isRemoteText, originView, viaLabel } from './origins'
 import { BUBBLE_INSET, WINDOW_INSET, notification, segmentsBody, urlLabelMax } from './rows'
 import { measureText, splitSegments } from './segments'
@@ -18,6 +18,7 @@ import { noticeParts } from './window'
 const isOff = atom({ plugin: 'chisme', key: 'isOff' } as const, false)
 const stamps = atom({ plugin: 'chisme', key: 'stamps' } as const, {})
 const remoteTexts = atom({ plugin: 'chisme', key: 'remote' } as const, [] as string[])
+const agents = atom({ plugin: 'chisme', key: 'agents' } as const, {} as Record<string, string>)
 const handbacks = atom({ plugin: 'chisme', key: 'handbacks' } as const, [] as string[])
 
 // Rows drawn this soon after a (re)load are old turns: their end time is unknown.
@@ -114,10 +115,8 @@ export function registerMessages(on: On, context: Context) {
         const { tail, isFailure } = parts
         const { task } = e.props
         const seed = task?.toolUseId ?? task?.id
-        const head =
-          look.agentNicknames && seed !== undefined
-            ? (subagentHead(parts.head, nicknameOf(seed)) ?? parts.head)
-            : parts.head
+        const name = seed === undefined ? FALLBACK_ROLE : ((await read($, agents))[seed] ?? FALLBACK_ROLE)
+        const head = look.agentNicknames ? (subagentHead(parts.head, name) ?? parts.head) : parts.head
         const line = (
           <table.Text wrap="truncate-end">
             {head}

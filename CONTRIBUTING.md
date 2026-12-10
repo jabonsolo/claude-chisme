@@ -33,6 +33,7 @@ Each `hooks/<name>.ts(x)` has its tests beside it, in `hooks/<name>.test.ts(x)`.
 - `hooks/segments.ts`: splits a reply into text, fenced code and tables.
 - `hooks/tables.ts`: lays a markdown table out to its bubble's width, as a list where its columns cannot fit.
 - `hooks/layout.ts`, `hooks/format.ts`, `hooks/summary.ts`: widths, times, folding and tool-row summaries.
+- `hooks/nicknames.ts`: subagent nicknames: a role per agent type, numbered per transcript.
 - `hooks/diffstat.ts`: diff chips for compact tool rows.
 - `hooks/links.ts`: turns bare URLs into links and cuts long ones to fit.
 - `hooks/window.ts`: the text and paging of a call's output window.

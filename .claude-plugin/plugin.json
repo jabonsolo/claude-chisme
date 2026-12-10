@@ -85,7 +85,7 @@
     "agentNicknames": {
       "type": "string",
       "title": "Agent nicknames",
-      "description": "on: subagents get a funny nickname (Comadre Lupe · Explore) in compact rows and finish notices; off: their plain type.",
+      "description": "on: subagents get a nickname by role (The Snoop · Explore, The Dude · general-purpose) in compact rows and finish notices; off: their plain type.",
       "default": "on",
       "options": [
         "on",

@@ -1,6 +1,5 @@
 import { expect, mock, test } from 'claude-code/testing'
 
-import { nicknameOf } from './nicknames'
 import { readSettings } from './settings'
 import { USER, ASSISTANT, engineDraws, HANDBACK_TEXT, FLOW } from './test-kit'
 import { resolveLook } from './themes'
@@ -54,25 +53,31 @@ const noticeProps = (text: string, task: { id?: string; toolUseId?: string; stat
 
 test('a subagent finish notice names its nickname', async ($, on) => {
   engineDraws(on)
+  on('tool.call', () => ({ result: { text: 'done' } }))
+  await $.tool.call({ tool: 'Agent', tool_use_id: 'toolu_nick', subagent_type: 'Explore', description: 'x', prompt: 'x' })
   const ui = await $.ui.mount(noticeProps('Agent "Answer 2+2" finished', { id: 'a08c4850154c180d6', toolUseId: 'toolu_nick', status: 'completed' }))
 
-  expect((await ui.find({ type: 'Text', text: /Answer 2\+2/ }))?.text).toBe(`${nicknameOf('toolu_nick')} · Answer 2+2 finished`)
+  expect((await ui.find({ type: 'Text', text: /Answer 2\+2/ }))?.text).toBe(`The Snoop · Answer 2+2 finished`)
   await ui.unmount()
 })
 
 test('a subagent notice with no call id is nicknamed from its task id', async ($, on) => {
   engineDraws(on)
+  on('tool.call', () => ({ result: { text: 'done' } }))
+  await $.tool.call({ tool: 'Agent', tool_use_id: 'a08c4850154c180d6', subagent_type: 'Explore', description: 'x', prompt: 'x' })
   const ui = await $.ui.mount(noticeProps('Agent "Answer 2+2" finished', { id: 'a08c4850154c180d6', status: 'completed' }))
 
-  expect((await ui.find({ type: 'Text', text: /Answer 2\+2/ }))?.text).toBe(`${nicknameOf('a08c4850154c180d6')} · Answer 2+2 finished`)
+  expect((await ui.find({ type: 'Text', text: /Answer 2\+2/ }))?.text).toBe(`The Snoop · Answer 2+2 finished`)
   await ui.unmount()
 })
 
 test('a failed subagent notice keeps its warning tail', async ($, on) => {
   engineDraws(on)
+  on('tool.call', () => ({ result: { text: 'done' } }))
+  await $.tool.call({ tool: 'Agent', tool_use_id: 'toolu_nick', subagent_type: 'Explore', description: 'x', prompt: 'x' })
   const ui = await $.ui.mount(noticeProps('Agent "Answer 2+2" failed', { id: 'a08c4850154c180d6', toolUseId: 'toolu_nick', status: 'failed' }))
 
-  expect((await ui.find({ type: 'Text', text: /Answer 2\+2/ }))?.text).toBe(`${nicknameOf('toolu_nick')} · Answer 2+2 failed`)
+  expect((await ui.find({ type: 'Text', text: /Answer 2\+2/ }))?.text).toBe(`The Snoop · Answer 2+2 failed`)
   const tail = await ui.find({ type: 'Text', text: /^ failed$/ })
   expect(tail?.props.color).toBe(resolveLook('classic', readSettings({})).warnColor)
   await ui.unmount()
@@ -80,9 +85,11 @@ test('a failed subagent notice keeps its warning tail', async ($, on) => {
 
 test('a stopped subagent notice keeps its warning tail', async ($, on) => {
   engineDraws(on)
+  on('tool.call', () => ({ result: { text: 'done' } }))
+  await $.tool.call({ tool: 'Agent', tool_use_id: 'toolu_nick', subagent_type: 'Explore', description: 'x', prompt: 'x' })
   const ui = await $.ui.mount(noticeProps('Agent "Answer 2+2" was stopped', { id: 'a08c4850154c180d6', toolUseId: 'toolu_nick' }))
 
-  expect((await ui.find({ type: 'Text', text: /Answer 2\+2/ }))?.text).toBe(`${nicknameOf('toolu_nick')} · Answer 2+2 was stopped`)
+  expect((await ui.find({ type: 'Text', text: /Answer 2\+2/ }))?.text).toBe(`The Snoop · Answer 2+2 was stopped`)
   const tail = await ui.find({ type: 'Text', text: /^ was stopped$/ })
   expect(tail?.props.color).toBe(resolveLook('classic', readSettings({})).warnColor)
   await ui.unmount()
@@ -90,9 +97,19 @@ test('a stopped subagent notice keeps its warning tail', async ($, on) => {
 
 test('a status word inside the description keeps the nickname', async ($, on) => {
   engineDraws(on)
+  on('tool.call', () => ({ result: { text: 'done' } }))
+  await $.tool.call({ tool: 'Agent', tool_use_id: 'toolu_nick', subagent_type: 'Explore', description: 'x', prompt: 'x' })
   const ui = await $.ui.mount(noticeProps('Agent "Fix finished tests" finished', { id: 'a08c4850154c180d6', toolUseId: 'toolu_nick', status: 'completed' }))
 
-  expect((await ui.find({ type: 'Text', text: /Fix finished tests/ }))?.text).toBe(`${nicknameOf('toolu_nick')} · Fix finished tests finished`)
+  expect((await ui.find({ type: 'Text', text: /Fix finished tests/ }))?.text).toBe(`The Snoop · Fix finished tests finished`)
+  await ui.unmount()
+})
+
+test('a notice for an unrecorded call is The Rando', async ($, on) => {
+  engineDraws(on)
+  const ui = await $.ui.mount(noticeProps('Agent "Answer 2+2" finished', { id: 'a08c4850154c180d6', status: 'completed' }))
+
+  expect((await ui.find({ type: 'Text', text: /Answer 2\+2/ }))?.text).toBe('The Rando · Answer 2+2 finished')
   await ui.unmount()
 })
 
