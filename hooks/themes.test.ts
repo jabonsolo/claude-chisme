@@ -122,7 +122,27 @@ test('contrast: every theme, dark and light, reads on its own fills and the term
       fits('removed line on the terminal', contrast(look.diffRemoved, background), 4.5)
       fits('notice bar on the terminal', contrast(look.noticeColor, background), 3)
       fits('tool bar on the terminal', contrast(look.toolColor, background), 3)
+      fits('notice text on its fill', contrast(text, look.noticeFill), 4.5)
+      fits('notice bar on its fill', contrast(look.noticeColor, look.noticeFill), 3)
+      fits('tool bar on its fill', contrast(look.toolColor, look.noticeFill), 3)
     }
   }
   expect(misses).toEqual([])
+})
+
+test('the notice fill is its own surface', () => {
+  const settings = readSettings({})
+
+  for (const name of THEME_NAMES) {
+    for (const base of ['dark', 'light'] as const) {
+      const look = resolveLook(name, settings, 'auto', base)
+      const label = `${name}/${base}`
+
+      expect(isHex(look.noticeFill), label).toBe(true)
+      expect(look.noticeFill, label).toMatch(/^#[0-9a-f]{6}$/)
+      for (const other of [look.user.fill, look.claude.fill, look.agent.fill, look.codeBackground]) {
+        expect(look.noticeFill, label).not.toBe(other)
+      }
+    }
+  }
 })

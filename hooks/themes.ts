@@ -60,6 +60,8 @@ type Colours = {
   agent: SpeakerColours
   codeBackground: string
   noticeColor: string
+  /** The fill behind a notice row (tool, diff chip, task, command), its own surface. */
+  noticeFill: string
   toolColor: string
   /** What failed or wasn't run, in a folded row. */
   warnColor: string
@@ -89,7 +91,7 @@ type Palette = Traits & {
 /** Everything a row is drawn with: the /config layout and the theme's look. */
 export type Look = Settings &
   Traits &
-  Pick<Colours, 'warnColor' | 'diffAdded' | 'diffRemoved'> & { theme: string; base: Base }
+  Pick<Colours, 'warnColor' | 'noticeFill' | 'diffAdded' | 'diffRemoved'> & { theme: string; base: Base }
 
 export const DEFAULT_THEME = 'classic'
 
@@ -103,7 +105,7 @@ const CLASSIC_TRAITS: Traits = {
   spinner: { typing: 'Claude is typing', working: 'Claude is working' },
 }
 
-const CLASSIC_DARK_EXTRAS = { warnColor: '#d7a65f', diffAdded: '#8fbf7f', diffRemoved: '#d98c8c' }
+const CLASSIC_DARK_EXTRAS = { noticeFill: '#262b33', warnColor: '#d7a65f', diffAdded: '#8fbf7f', diffRemoved: '#d98c8c' }
 
 /** Classic on a light terminal: /config's own values win, an untouched default is swapped for these. */
 const CLASSIC_LIGHT: Colours = {
@@ -112,6 +114,7 @@ const CLASSIC_LIGHT: Colours = {
   agent: { color: DEFAULTS.agent.color, fill: '#e8e0f3' },
   codeBackground: '#e6e9ee',
   noticeColor: '#5c6676',
+  noticeFill: '#eef1f5',
   toolColor: '#2f7f81',
   warnColor: '#8a5a00',
   diffAdded: '#2e6b25',
@@ -167,6 +170,7 @@ const PALETTES: Record<string, Palette> = {
       agent: { color: '#f9c80e', fill: '#2a2208' },
       codeBackground: '#1b1030',
       noticeColor: '#8a5cf6',
+      noticeFill: '#150c26',
       toolColor: '#2de2e6',
       warnColor: '#ff9e3d',
       diffAdded: '#72f1b8',
@@ -178,6 +182,7 @@ const PALETTES: Record<string, Palette> = {
       agent: { color: '#6e5000', fill: '#fff4c9' },
       codeBackground: '#ece3fa',
       noticeColor: '#6a3fd0',
+      noticeFill: '#f3edfc',
       toolColor: '#00707a',
       warnColor: '#a34a00',
       diffAdded: '#00794a',
@@ -198,6 +203,7 @@ const PALETTES: Record<string, Palette> = {
       agent: { color: '#b8ff5c', fill: '#0f1f05' },
       codeBackground: '#0a2a12',
       noticeColor: '#1f9e3f',
+      noticeFill: '#0c2414',
       toolColor: '#33ff66',
       warnColor: '#ffb000',
       diffAdded: '#33ff66',
@@ -209,6 +215,7 @@ const PALETTES: Record<string, Palette> = {
       agent: { color: '#5c5a00', fill: '#f1efc9' },
       codeBackground: '#eee4c6',
       noticeColor: '#8a6a30',
+      noticeFill: '#f7efdb',
       toolColor: '#8a5200',
       warnColor: '#a33b00',
       diffAdded: '#2f6b1f',
@@ -229,6 +236,7 @@ const PALETTES: Record<string, Palette> = {
       agent: { color: '#c9a7eb', fill: '#2a2236' },
       codeBackground: '#3b2a33',
       noticeColor: '#b08a9a',
+      noticeFill: '#33232b',
       toolColor: '#e8a0bf',
       warnColor: '#f4b860',
       diffAdded: '#a8d8a0',
@@ -240,6 +248,7 @@ const PALETTES: Record<string, Palette> = {
       agent: { color: '#6b3fa0', fill: '#efe6fa' },
       codeBackground: '#f6e6ed',
       noticeColor: '#7a5566',
+      noticeFill: '#f9edf1',
       toolColor: '#a8325f',
       warnColor: '#8a5200',
       diffAdded: '#2e6b2e',
@@ -260,6 +269,7 @@ const PALETTES: Record<string, Palette> = {
       agent: { color: '#b48ead', fill: '#332c3c' },
       codeBackground: '#3b4252',
       noticeColor: '#6f7a93',
+      noticeFill: '#2a303c',
       toolColor: '#8fbcbb',
       warnColor: '#ebcb8b',
       diffAdded: '#a3be8c',
@@ -271,6 +281,7 @@ const PALETTES: Record<string, Palette> = {
       agent: { color: '#6f4a8e', fill: '#ece6f4' },
       codeBackground: '#e3eaf2',
       noticeColor: '#4c566a',
+      noticeFill: '#e9eff6',
       toolColor: '#26707a',
       warnColor: '#8a5f00',
       diffAdded: '#386a1f',
@@ -291,6 +302,7 @@ const PALETTES: Record<string, Palette> = {
       agent: { color: '#e0c068', fill: '#29220f' },
       codeBackground: '#3a2418',
       noticeColor: '#8a6a50',
+      noticeFill: '#33201a',
       toolColor: '#ff8c42',
       warnColor: '#ffd166',
       diffAdded: '#a7c957',
@@ -302,6 +314,7 @@ const PALETTES: Record<string, Palette> = {
       agent: { color: '#6b5200', fill: '#fbf0c8' },
       codeBackground: '#f7e5d8',
       noticeColor: '#7a5a40',
+      noticeFill: '#faece2',
       toolColor: '#a34a00',
       warnColor: '#8f5700',
       diffAdded: '#3d6a12',
@@ -322,6 +335,7 @@ const PALETTES: Record<string, Palette> = {
       agent: { color: '#9e9e9e', fill: '#222222' },
       codeBackground: '#333333',
       noticeColor: '#757575',
+      noticeFill: '#262626',
       toolColor: '#bdbdbd',
       warnColor: '#ef5350',
       diffAdded: '#cfcfcf',
@@ -333,6 +347,7 @@ const PALETTES: Record<string, Palette> = {
       agent: { color: '#4d4d4d', fill: '#eaeaea' },
       codeBackground: '#dcdcdc',
       noticeColor: '#5a5a5a',
+      noticeFill: '#e0e0e0',
       toolColor: '#404040',
       warnColor: '#b71c1c',
       diffAdded: '#333333',
@@ -353,6 +368,7 @@ const PALETTES: Record<string, Palette> = {
       agent: { color: '#87d787', fill: undefined },
       codeBackground: '#262626',
       noticeColor: '#808080',
+      noticeFill: '#2b2b2b',
       toolColor: '#5fafaf',
       warnColor: '#ff875f',
       diffAdded: '#87d787',
@@ -364,6 +380,7 @@ const PALETTES: Record<string, Palette> = {
       agent: { color: '#1f6b1f', fill: undefined },
       codeBackground: '#e8e8e8',
       noticeColor: '#666666',
+      noticeFill: '#eeeeee',
       toolColor: '#1f6b6b',
       warnColor: '#a33b00',
       diffAdded: '#1f6b1f',
@@ -414,6 +431,7 @@ export const resolveLook = (
     agent: { ...colours.agent, avatar: avatars.agent },
     codeBackground: colours.codeBackground,
     noticeColor: colours.noticeColor,
+    noticeFill: colours.noticeFill,
     toolColor: colours.toolColor,
     warnColor: colours.warnColor,
     diffAdded: colours.diffAdded,
