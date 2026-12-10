@@ -518,6 +518,6 @@ test('a background command notice has no avatar', async ($, on) => {
   engineDraws(on)
   const ui = await $.ui.mount(noticeProps('Background command "npm test" completed', { status: 'completed' }))
 
-  expect((await ui.find({ type: 'Text', text: /npm test/ }))?.text).not.toContain('◆')
+  expect((await ui.find({ type: 'Text', text: /npm test/ }))?.text).toBe('Background command "npm test" completed')
   await ui.unmount()
 })

@@ -301,3 +301,11 @@ test('a long output pages ten lines at a time', async ($, on) => {
   expect(await ui.find({ type: 'Text', text: /^line 25$/ })).toBeTruthy()
   await ui.unmount()
 })
+
+test('a finished run with no failure folds into one icon line', async ($, on) => {
+  engineDraws(on)
+  const ui = await $.ui.mount({ ...GROUP, props: { ...GROUP.props, isCallsOnly: false } })
+
+  expect((await ui.find({ type: 'Button' }))?.text).toBe('› ⚙ Read ×2 · Grep')
+  await ui.unmount()
+})

@@ -1,9 +1,11 @@
+const AGENT_HEAD = /^Agent "(.*)"$/
+
 /** Whether a notice head is an `Agent "<desc>"` one, the head `subagentHead` rewrites. */
-export const isAgentHead = (head: string): boolean => /^Agent "(.*)"$/.test(head)
+export const isAgentHead = (head: string): boolean => AGENT_HEAD.test(head)
 
 /** An `Agent "<desc>"` notice head rewritten to `<nickname> · <desc>` (the nickname alone for an empty desc), or null for any other head. */
 export const subagentHead = (head: string, nickname: string): string | null => {
-  const match = /^Agent "(.*)"$/.exec(head)
+  const match = AGENT_HEAD.exec(head)
 
   if (match === null) {
     return null
