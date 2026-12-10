@@ -76,7 +76,7 @@ test('a failed tool call folds into a line a click opens', async ($, on) => {
   for (const [flag, outcome] of [['isErrored', 'failed'], ['isInterrupted', 'interrupted']] as const) {
     const ui = await $.ui.mount({ ...TOOL_USE, props: { ...TOOL_USE.props, [flag]: true } })
 
-    expect((await ui.find({ type: 'Button' }))?.text).toBe(`› Bash · npm run lint · ${outcome}`)
+    expect((await ui.find({ type: 'Button' }))?.text).toBe(`› ⚙ Bash · npm run lint · ${outcome}`)
     expect(await ui.find({ type: 'Text', text: /engine/ })).toBeFalsy()
     expect(await ui.find({ type: 'Text', text: /^▏/ })).toBeTruthy()
     expect(
@@ -269,13 +269,13 @@ test('a run with a denied call folds into one line', async ($, on) => {
   ]
   const ui = await $.ui.mount({ ...GROUP, props: { ...GROUP.props, calls, isCallsOnly: false } })
 
-  expect((await ui.find({ type: 'Button' }))?.text).toBe('› Read · Bash · 1 not run or failed')
+  expect((await ui.find({ type: 'Button' }))?.text).toBe('› ⚙ Read · Bash · 1 not run or failed')
   expect((await ui.find({ type: 'Text', text: '1 not run or failed' }))?.props.color).toBe('#d7a65f')
   expect((await ui.find({ type: 'Text', text: /^▏/ }))?.props.color).toBe('#4fa3a5')
 
   await ui.press({ key: 'fold:grp-1' })
   const lines = (await ui.findAll({ type: 'Button' })).map(button => button.text)
-  expect(lines).toEqual(['⌄ Read · Bash · 1 not run or failed', '› ✓ Read', '› ✗ Bash'])
+  expect(lines).toEqual(['⌄ ⚙ Read · Bash · 1 not run or failed', '› ✓ Read', '› ✗ Bash'])
 
   await ui.press({ key: 'fold:grp-1:1' })
   expect(await ui.find({ type: 'Text', text: /failed, no output/ })).toBeTruthy()

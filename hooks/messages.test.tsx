@@ -76,7 +76,7 @@ test('a subagent finish notice names its nickname', async ($, on) => {
   await $.tool.call({ tool: 'Agent', tool_use_id: 'toolu_nick', subagent_type: 'Explore', description: 'x', prompt: 'x' })
   const ui = await $.ui.mount(noticeProps('Agent "Answer 2+2" finished', { id: 'a08c4850154c180d6', toolUseId: 'toolu_nick', status: 'completed' }))
 
-  expect((await ui.find({ type: 'Text', text: /Answer 2\+2/ }))?.text).toBe(`The Snoop · Answer 2+2 finished`)
+  expect((await ui.find({ type: 'Text', text: /Answer 2\+2/ }))?.text).toBe(`◆ The Snoop · Answer 2+2 finished`)
   await ui.unmount()
 })
 
@@ -86,7 +86,7 @@ test('a subagent notice with no call id is nicknamed from its task id', async ($
   await $.tool.call({ tool: 'Agent', tool_use_id: 'a08c4850154c180d6', subagent_type: 'Explore', description: 'x', prompt: 'x' })
   const ui = await $.ui.mount(noticeProps('Agent "Answer 2+2" finished', { id: 'a08c4850154c180d6', status: 'completed' }))
 
-  expect((await ui.find({ type: 'Text', text: /Answer 2\+2/ }))?.text).toBe(`The Snoop · Answer 2+2 finished`)
+  expect((await ui.find({ type: 'Text', text: /Answer 2\+2/ }))?.text).toBe(`◆ The Snoop · Answer 2+2 finished`)
   await ui.unmount()
 })
 
@@ -96,7 +96,7 @@ test('a failed subagent notice keeps its warning tail', async ($, on) => {
   await $.tool.call({ tool: 'Agent', tool_use_id: 'toolu_nick', subagent_type: 'Explore', description: 'x', prompt: 'x' })
   const ui = await $.ui.mount(noticeProps('Agent "Answer 2+2" failed', { id: 'a08c4850154c180d6', toolUseId: 'toolu_nick', status: 'failed' }))
 
-  expect((await ui.find({ type: 'Text', text: /Answer 2\+2/ }))?.text).toBe(`The Snoop · Answer 2+2 failed`)
+  expect((await ui.find({ type: 'Text', text: /Answer 2\+2/ }))?.text).toBe(`◆ The Snoop · Answer 2+2 failed`)
   const tail = await ui.find({ type: 'Text', text: /^ failed$/ })
   expect(tail?.props.color).toBe(resolveLook('classic', readSettings({})).warnColor)
   await ui.unmount()
@@ -108,7 +108,7 @@ test('a stopped subagent notice keeps its warning tail', async ($, on) => {
   await $.tool.call({ tool: 'Agent', tool_use_id: 'toolu_nick', subagent_type: 'Explore', description: 'x', prompt: 'x' })
   const ui = await $.ui.mount(noticeProps('Agent "Answer 2+2" was stopped', { id: 'a08c4850154c180d6', toolUseId: 'toolu_nick' }))
 
-  expect((await ui.find({ type: 'Text', text: /Answer 2\+2/ }))?.text).toBe(`The Snoop · Answer 2+2 was stopped`)
+  expect((await ui.find({ type: 'Text', text: /Answer 2\+2/ }))?.text).toBe(`◆ The Snoop · Answer 2+2 was stopped`)
   const tail = await ui.find({ type: 'Text', text: /^ was stopped$/ })
   expect(tail?.props.color).toBe(resolveLook('classic', readSettings({})).warnColor)
   await ui.unmount()
@@ -120,7 +120,7 @@ test('a status word inside the description keeps the nickname', async ($, on) =>
   await $.tool.call({ tool: 'Agent', tool_use_id: 'toolu_nick', subagent_type: 'Explore', description: 'x', prompt: 'x' })
   const ui = await $.ui.mount(noticeProps('Agent "Fix finished tests" finished', { id: 'a08c4850154c180d6', toolUseId: 'toolu_nick', status: 'completed' }))
 
-  expect((await ui.find({ type: 'Text', text: /Fix finished tests/ }))?.text).toBe(`The Snoop · Fix finished tests finished`)
+  expect((await ui.find({ type: 'Text', text: /Fix finished tests/ }))?.text).toBe(`◆ The Snoop · Fix finished tests finished`)
   await ui.unmount()
 })
 
@@ -128,7 +128,7 @@ test('a notice for an unrecorded call is The Rando', async ($, on) => {
   engineDraws(on)
   const ui = await $.ui.mount(noticeProps('Agent "Answer 2+2" finished', { id: 'a08c4850154c180d6', status: 'completed' }))
 
-  expect((await ui.find({ type: 'Text', text: /Answer 2\+2/ }))?.text).toBe('The Rando · Answer 2+2 finished')
+  expect((await ui.find({ type: 'Text', text: /Answer 2\+2/ }))?.text).toBe('◆ The Rando · Answer 2+2 finished')
   await ui.unmount()
 })
 
@@ -144,7 +144,7 @@ test('agent nicknames off keeps the engine wording', { options: { agentNicknames
   engineDraws(on)
   const ui = await $.ui.mount(noticeProps('Agent "Answer 2+2" finished', { id: 'a08c4850154c180d6', toolUseId: 'toolu_nick', status: 'completed' }))
 
-  expect((await ui.find({ type: 'Text', text: /Answer 2\+2/ }))?.text).toBe('Agent "Answer 2+2" finished')
+  expect((await ui.find({ type: 'Text', text: /Answer 2\+2/ }))?.text).toBe('◆ Agent "Answer 2+2" finished')
   await ui.unmount()
 })
 
@@ -495,5 +495,29 @@ test('a Mermaid block too wide for the bubble draws as its source', async ($, on
   })
 
   expect((await ui.find({ type: 'Code' }))?.props).toMatchObject({ language: 'mermaid', source: wide })
+  await ui.unmount()
+})
+
+test('an agent notice draws the agent avatar', async ($, on) => {
+  engineDraws(on)
+  const ui = await $.ui.mount(noticeProps('Agent "Map the CI config" finished', { id: 'a1', status: 'completed' }))
+
+  expect((await ui.find({ type: 'Text', text: /Map the CI config/ }))?.text).toBe('◆ The Rando · Map the CI config finished')
+  await ui.unmount()
+})
+
+test('with nicknames off the agent notice keeps its avatar', { options: { agentNicknames: 'off' } }, async ($, on) => {
+  engineDraws(on)
+  const ui = await $.ui.mount(noticeProps('Agent "Map the CI config" finished', { id: 'a1', status: 'completed' }))
+
+  expect((await ui.find({ type: 'Text', text: /Map the CI config/ }))?.text).toBe('◆ Agent "Map the CI config" finished')
+  await ui.unmount()
+})
+
+test('a background command notice has no avatar', async ($, on) => {
+  engineDraws(on)
+  const ui = await $.ui.mount(noticeProps('Background command "npm test" completed', { status: 'completed' }))
+
+  expect((await ui.find({ type: 'Text', text: /npm test/ }))?.text).not.toContain('◆')
   await ui.unmount()
 })

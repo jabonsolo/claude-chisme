@@ -5,7 +5,7 @@ import { diagramColours } from './diagrams'
 import { foldText, formatClock, formatDuration } from './format'
 import { ASSISTANT_SHARE, AVATAR_COLUMNS, USER_SHARE, bubbleWidth, chatColumns } from './layout'
 import { shownText } from './links'
-import { FALLBACK_ROLE, subagentHead } from './nicknames'
+import { FALLBACK_ROLE, isAgentHead, subagentHead } from './nicknames'
 import { addHandback, addRemote, handbackReport, isHandbackText, isRemoteText, originView, viaLabel } from './origins'
 import { BUBBLE_INSET, WINDOW_INSET, notification, segmentsBody, urlLabelMax } from './rows'
 import { measureText, splitSegments } from './segments'
@@ -117,8 +117,10 @@ export function registerMessages(on: On, context: Context) {
         const seed = task?.toolUseId ?? task?.id
         const name = seed === undefined ? FALLBACK_ROLE : ((await read($, agents))[seed] ?? FALLBACK_ROLE)
         const head = look.agentNicknames ? (subagentHead(parts.head, name) ?? parts.head) : parts.head
+        const icon = isAgentHead(parts.head) ? `${look.agent.avatar} ` : ''
         const line = (
           <table.Text wrap="truncate-end">
+            {icon}
             {head}
             {isFailure ? (
               <table.Text color={look.warnColor}>{tail}</table.Text>

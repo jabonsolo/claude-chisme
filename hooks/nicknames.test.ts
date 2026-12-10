@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 
-import { addAgent, nameFor, roleOf, subagentHead } from './nicknames'
+import { addAgent, isAgentHead, nameFor, roleOf, subagentHead } from './nicknames'
 
 test('subagentHead rewrites only Agent heads', () => {
   expect(subagentHead('Agent "x"', 'The Snoop')).toBe('The Snoop · x')
@@ -34,4 +34,9 @@ test('unknown types share The Rando numbering; a named teammate keeps its name',
   given = addAgent(given, 'b', undefined)
   given = addAgent(given, 'c', 'Explore', 'researcher')
   expect(given).toEqual({ a: 'The Rando', b: 'The Rando 2', c: 'researcher' })
+})
+
+test('isAgentHead matches only Agent heads', () => {
+  expect(isAgentHead('Agent "Map the repo"')).toBe(true)
+  expect(isAgentHead('Background command "npm test"')).toBe(false)
 })

@@ -77,7 +77,7 @@ export function registerTools(on: On, { settings }: Context) {
         return foldedRow($, table, {
           rowId: e.requestId,
           parts: [
-            { text: `${e.props.tool}${summary === '' ? '' : ` · ${summary}`} · ` },
+            { text: `⚙ ${e.props.tool}${summary === '' ? '' : ` · ${summary}`} · ` },
             { text: outcome, color: look.warnColor },
           ],
           color: look.toolColor,
@@ -227,8 +227,8 @@ export function registerTools(on: On, { settings }: Context) {
           rowId: e.requestId,
           parts:
             failed > 0
-              ? [{ text: `${tools} · ` }, { text: `${failed} not run or failed`, color: look.warnColor }]
-              : [{ text: tools }],
+              ? [{ text: `⚙ ${tools} · ` }, { text: `${failed} not run or failed`, color: look.warnColor }]
+              : [{ text: `⚙ ${tools}` }],
           color: look.toolColor,
           fill: look.noticeFill,
           isOpen: openRows.includes(e.requestId),
