@@ -4,7 +4,7 @@ A Claude Code mod that draws the terminal transcript as a messenger-style chat (
 
 Long sessions read like a conversation: your prompts and Claude's replies are bubbles, finished tool calls fold out of the way, and diffs, code, tables and diagrams are drawn inside the reply.
 
-![A prompt bubble and Claude's reply, with highlighted code and a fitted table](docs/chat.png)
+![A turn playing out: the prompt typed into a bubble, the typing bubble, a file edit folded into a diff chip, then Claude's reply with highlighted TypeScript, a Mermaid flowchart and a table](docs/turn.gif)
 
 | A file change, its diff opened | The typing bubble |
 | --- | --- |
@@ -107,7 +107,7 @@ It changes only what the terminal draws: what the model reads and what the trans
 
 A theme sets the bubbles' colours, fills, avatars and names, the border style, whether bubbles sit raised, the code, notice, tool, warning and diff colours, the notices' fill, the spinner's words, and a bubble style of its own. Layout settings (side, width, folding, tool rows) stay as `/config` has them. The chosen theme is kept across sessions; rows redraw in it at once.
 
-![The same reply in six themes: classic, neon, sakura, frost, phosphor and irc](docs/theme-grid.png)
+![The same chat in each of the 8 themes, dark and light side by side](docs/themes-dark-light.gif)
 
 | Theme | Look | Style |
 | --- | --- | --- |
