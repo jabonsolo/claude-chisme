@@ -108,7 +108,7 @@ export function registerMessages(on: On, context: Context) {
             </table.Text>
           )
 
-          return notification(table, line, look.noticeColor)
+          return notification(table, line, look.noticeColor, look.noticeFill)
         }
 
         const parts = noticeParts(headline)
@@ -128,7 +128,7 @@ export function registerMessages(on: On, context: Context) {
           </table.Text>
         )
 
-        return notification(table, line, look.noticeColor)
+        return notification(table, line, look.noticeColor, look.noticeFill)
       }
 
       const isOwn = view.place === 'own'
@@ -274,7 +274,7 @@ export function registerMessages(on: On, context: Context) {
         </table.Box>
       )
 
-      return notification(table, body, look.noticeColor)
+      return notification(table, body, look.noticeColor, look.noticeFill)
     },
   ).catch((_, e, next) => next(e))
 }

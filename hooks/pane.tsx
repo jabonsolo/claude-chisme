@@ -241,6 +241,7 @@ const sampleWork = (table: Table, look: Look, nickname: string, columns: number)
       <table.Text dimColor>{`› ${SAMPLE_CHIP}`}</table.Text>
     </table.Text>,
     look.toolColor,
+    look.noticeFill,
   )
 
   if (look.toolRows !== 'compact') {
@@ -278,6 +279,7 @@ const sampleNotice = (table: Table, look: Look, nickname: string) => {
       <table.Text dimColor> finished</table.Text>
     </table.Text>,
     look.noticeColor,
+    look.noticeFill,
   )
 }
 

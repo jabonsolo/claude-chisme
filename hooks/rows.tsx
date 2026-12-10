@@ -29,16 +29,30 @@ export const WINDOW_INSET = 12
 export type Part = { text: string; color?: string }
 
 
+// Rows the bar's text holds; its Box clips it to the body's height.
+const BAR_ROWS = 400
+
 /**
  * A row that isn't anyone's message (a background task's notice, a slash
  * command's output), drawn like a notification: on the left, in line with the
- * bubbles, behind a bar in the agents' colour as tall as its text.
+ * bubbles, on a fill with a thin bar in the agents' colour down its left edge.
+ * The bar is an absolute sibling after the body, so it paints over the fill.
  */
-export const notification = (table: Table, body: RenderChildren, color: string) => (
+export const notification = (table: Table, body: RenderChildren, color: string, fill: string) => (
   <table.Box flexDirection="row" paddingLeft={AVATAR_COLUMNS + 1}>
-    <table.Box width={1} flexShrink={0} backgroundColor={color} />
-    <table.Box flexDirection="column" paddingLeft={1} flexShrink={1}>
+    <table.Box flexDirection="column" backgroundColor={fill} paddingLeft={2} paddingRight={1} flexShrink={1}>
       {body}
+    </table.Box>
+    <table.Box
+      position="absolute"
+      left={AVATAR_COLUMNS + 1}
+      top={0}
+      bottom={0}
+      width={1}
+      overflow="hidden"
+      backgroundColor={fill}
+    >
+      <table.Text color={color}>{'▏\n'.repeat(BAR_ROWS)}</table.Text>
     </table.Box>
   </table.Box>
 )
@@ -77,9 +91,9 @@ export function foldButton($: Dollar, table: Table, rowId: string, parts: Part[]
 export function foldedRow(
   $: Dollar,
   table: Table,
-  args: { rowId: string; parts: Part[]; color: string; isOpen: boolean; content: RenderChildren },
+  args: { rowId: string; parts: Part[]; color: string; fill: string; isOpen: boolean; content: RenderChildren },
 ) {
-  const { rowId, parts, color, isOpen, content } = args
+  const { rowId, parts, color, fill, isOpen, content } = args
   const body = (
     <table.Box flexDirection="column">
       {foldButton($, table, rowId, parts, isOpen)}
@@ -87,7 +101,7 @@ export function foldedRow(
     </table.Box>
   )
 
-  return notification(table, body, color)
+  return notification(table, body, color, fill)
 }
 
 /** One page of a call's body: plain lines, highlighted source, or a coloured diff. */

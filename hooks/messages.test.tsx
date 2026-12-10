@@ -41,8 +41,27 @@ test('a task notification draws as a notification on the left', async ($, on) =>
     'Background command "npm test" completed',
   )
   const boxes = await ui.findAll({ type: 'Box' })
-  expect(boxes.some(box => box.props.backgroundColor === '#7a8494')).toBe(true)
+  const fill = resolveLook('classic', readSettings({})).noticeFill
+  expect(await ui.find({ type: 'Text', text: /^▏/ })).toBeTruthy()
+  expect(boxes.some(box => box.props.backgroundColor === fill)).toBe(true)
+  expect(boxes.some(box => box.props.backgroundColor === '#7a8494')).toBe(false)
   expect(await ui.find({ type: 'Text', text: /engine/ })).toBeFalsy()
+  await ui.unmount()
+})
+
+test('a task notification keeps its line truncated on a narrow terminal', async ($, on) => {
+  engineDraws(on)
+  const ui = await $.ui.mount({
+    ...USER,
+    viewport: { columns: 40, rows: 40 },
+    props: {
+      ...USER.props,
+      text: `Background command "${'npm test '.repeat(20)}" completed`,
+      origin: { kind: 'task-notification' },
+    },
+  })
+
+  expect((await ui.find({ type: 'Text', text: /Background/ }))?.props.wrap).toBe('truncate-end')
   await ui.unmount()
 })
 
@@ -165,8 +184,17 @@ test('a command output draws as a notification of the output only', async ($, on
     text: 'Roadmap pane closed.',
   })
   const boxes = await ui.findAll({ type: 'Box' })
-  expect(boxes.some(box => box.props.backgroundColor === '#7a8494')).toBe(true)
+  const fill = resolveLook('classic', readSettings({})).noticeFill
+  expect(boxes.some(box => box.props.backgroundColor === fill)).toBe(true)
   await ui.unmount()
+
+  const long = await $.ui.mount({
+    ...COMMAND_OUTPUT,
+    props: { ...COMMAND_OUTPUT.props, text: 'Closed.\n\n```\none\ntwo\n```' },
+  })
+  const bar = (await long.findAll({ type: 'Box' })).find(box => box.props.position === 'absolute')
+  expect(bar?.props).toMatchObject({ position: 'absolute', top: 0, bottom: 0, overflow: 'hidden', width: 1 })
+  await long.unmount()
 
   for (const props of [{ text: '  ' }, { isErrored: true }]) {
     const kept = await $.ui.mount({

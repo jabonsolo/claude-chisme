@@ -81,6 +81,7 @@ export function registerTools(on: On, { settings }: Context) {
             { text: outcome, color: look.warnColor },
           ],
           color: look.toolColor,
+          fill: look.noticeFill,
           isOpen: (await read($, opened)).includes(e.requestId),
           content: outputWindow($, table, {
             look,
@@ -104,6 +105,7 @@ export function registerTools(on: On, { settings }: Context) {
           rowId: e.requestId,
           parts: [{ text: diffChip(stat) }],
           color: look.toolColor,
+          fill: look.noticeFill,
           isOpen: (await read($, opened)).includes(e.requestId),
           content: outputWindow($, table, {
             look,
@@ -228,6 +230,7 @@ export function registerTools(on: On, { settings }: Context) {
               ? [{ text: `${tools} · ` }, { text: `${failed} not run or failed`, color: look.warnColor }]
               : [{ text: tools }],
           color: look.toolColor,
+          fill: look.noticeFill,
           isOpen: openRows.includes(e.requestId),
           content,
         })
