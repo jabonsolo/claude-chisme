@@ -1,4 +1,3 @@
-// Women's titles × names first, then men's, each title-major.
 const WOMEN_TITLES = ['Tía', 'Comadre', 'Doña', 'Madrina', 'Prima', 'Seño'] as const
 const WOMEN_NAMES = ['Lupe', 'Chona', 'Chela', 'Toña', 'Licha', 'Meche', 'Conchita', 'Chayo', 'Lulú', 'Paty', 'Yoli', 'Rosi', 'Malena', 'Nena', 'Cata'] as const
 const MEN_TITLES = ['Tío', 'Compadre', 'Don', 'Padrino', 'Primo', 'Profe'] as const
@@ -7,7 +6,7 @@ const MEN_NAMES = ['Beto', 'Memo', 'Chuy', 'Pancho', 'Nacho', 'Lalo', 'Paco', 'T
 const pairs = (titles: readonly string[], names: readonly string[]): string[] =>
   titles.flatMap((title) => names.map((name) => `${title} ${name}`))
 
-/** Every nickname, women first (title-major), then men. */
+/** All 180 nicknames: each title with each name, women's titles first, then men's. */
 export const NICKNAMES: readonly string[] = [
   ...pairs(WOMEN_TITLES, WOMEN_NAMES),
   ...pairs(MEN_TITLES, MEN_NAMES),
@@ -30,9 +29,13 @@ const hashId = (id: string): number => {
 /** The same nickname for the same subagent call id, every time. */
 export const nicknameOf = (id: string): string => NICKNAMES[hashId(id) % NICKNAMES.length]!
 
-/** An `Agent "<desc>"` notice head rewritten to `<nickname> · <desc>`, or null for any other head. */
+/** An `Agent "<desc>"` notice head rewritten to `<nickname> · <desc>` (the nickname alone for an empty desc), or null for any other head. */
 export const subagentHead = (head: string, nickname: string): string | null => {
   const match = /^Agent "(.*)"$/.exec(head)
 
-  return match === null ? null : `${nickname} · ${match[1]}`
+  if (match === null) {
+    return null
+  }
+
+  return match[1] === '' ? nickname : `${nickname} · ${match[1]}`
 }

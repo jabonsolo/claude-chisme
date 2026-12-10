@@ -2,9 +2,9 @@ import { atom, read } from 'claude-code'
 
 import { bubble } from './bubbles'
 import { diffChip, diffStat } from './diffstat'
+import { USER_SHARE, bubbleWidth, chatColumns } from './layout'
 import { nicknameOf } from './nicknames'
 import { viaLabel } from './origins'
-import { USER_SHARE, bubbleWidth, chatColumns } from './layout'
 import {
   DEFAULT_COLUMNS,
   OUTCOME_MARK,

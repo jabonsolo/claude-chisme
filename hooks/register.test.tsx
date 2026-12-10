@@ -133,6 +133,30 @@ test('a failed subagent notice keeps its warning tail', async ($, on) => {
   await ui.unmount()
 })
 
+test('a stopped subagent notice keeps its warning tail', async ($, on) => {
+  engineDraws(on)
+  const ui = await $.ui.mount(noticeProps('Agent "Answer 2+2" was stopped', { id: 'a08c4850154c180d6', toolUseId: 'toolu_nick' }))
+
+  expect((await ui.find({ type: 'Text', text: /Answer 2\+2/ }))?.text).toBe(`${nicknameOf('toolu_nick')} · Answer 2+2 was stopped`)
+  const tail = await ui.find({ type: 'Text', text: /^ was stopped$/ })
+  expect(tail?.props.color).toBe(resolveLook('classic', readSettings({})).warnColor)
+  await ui.unmount()
+})
+
+test('a status word inside the description keeps the nickname', async ($, on) => {
+  engineDraws(on)
+  const ui = await $.ui.mount(noticeProps('Agent "Fix finished tests" finished', { id: 'a08c4850154c180d6', toolUseId: 'toolu_nick', status: 'completed' }))
+
+  expect((await ui.find({ type: 'Text', text: /Fix finished tests/ }))?.text).toBe(`${nicknameOf('toolu_nick')} · Fix finished tests finished`)
+  await ui.unmount()
+})
+
+test('noticeParts ends the head at the quoted name', () => {
+  expect(noticeParts('Agent "Fix finished tests" finished')).toEqual({ head: 'Agent "Fix finished tests"', tail: ' finished', isFailure: false })
+  expect(noticeParts('Agent "x" failed: "boom"')).toEqual({ head: 'Agent "x"', tail: ' failed: "boom"', isFailure: true })
+  expect(noticeParts('Monitor stopped')).toEqual({ head: 'Monitor', tail: ' stopped', isFailure: true })
+})
+
 test('a shell notice keeps the engine wording', async ($, on) => {
   engineDraws(on)
   const ui = await $.ui.mount(noticeProps('Background command "npm test" completed (exit code 0)', { id: 'bx1', toolUseId: 'toolu_x', status: 'completed' }))
@@ -152,6 +176,7 @@ test('agent nicknames off keeps the engine wording', { options: { agentNicknames
 test('subagentHead rewrites only Agent heads', () => {
   expect(subagentHead('Agent "x"', 'Don Chuy')).toBe('Don Chuy · x')
   expect(subagentHead('Background command "x"', 'Don Chuy')).toBeNull()
+  expect(subagentHead('Agent ""', 'Don Chuy')).toBe('Don Chuy')
 })
 
 test('the first block of a reply carries the Claude label', async ($, on) => {
@@ -659,6 +684,12 @@ test('settings fall back to defaults for unset or invalid values', () => {
   expect(custom.user.fill).toBe('#000000')
   expect(custom.claude.color).toBe(DEFAULTS.claude.color)
   expect(readSettings({ maxWidth: -5 }).maxWidth).toBe(0)
+})
+
+test('agent nicknames are on unless set to off', () => {
+  expect(readSettings({}).agentNicknames).toBe(true)
+  expect(readSettings({ agentNicknames: 'on' }).agentNicknames).toBe(true)
+  expect(readSettings({ agentNicknames: 'off' }).agentNicknames).toBe(false)
 })
 
 test('the chat width is capped only when maxWidth is set', () => {
@@ -1605,7 +1636,12 @@ test('a long folder is cut, the art stays', async ($, on) => {
   const cwd = `~/${'a'.repeat(200)}`
   const ui = await $.ui.mount(narrow(70, { cwd }))
 
+  const artColumns = Math.max(...charroArt('bordado', 'zapata').map(row => row.reduce((sum, run) => sum + Array.from(run.text).length, 0)))
+  // The info lines get what is left of 70 columns after the card's inset (7), the art and the gap (3).
+  const info = (await ui.findAll({ type: 'Box', text: /Claude Code/ })).find(box => box.props.marginTop !== undefined)
+
   expect((await ui.find({ type: 'Text', text: cwd }))?.props.wrap).toBe('truncate-end')
+  expect(info?.props.width).toBe(70 - 7 - artColumns - 3)
   expect(await ui.find({ type: 'Text', text: '▗███▖' })).toBeTruthy()
   await ui.unmount()
 })

@@ -64,9 +64,9 @@ const bandPixels = (y: number): [Point[], string][] => [
 
 type Hat = { rows: number; clawdY: number; paint: (grid: Pixels) => void }
 
-const paint = (grid: Pixels, points: Point[], colour: string, offsetX = 0, offsetY = 0) => {
+const paint = (grid: Pixels, points: Point[], colour: string) => {
   for (const [x, y] of points) {
-    grid[y + offsetY]![x + offsetX] = colour
+    grid[y]![x] = colour
   }
 }
 

@@ -152,9 +152,9 @@ export const windowOf = (lines: string[], offset: number, height: number): Windo
 export const noticeParts = (
   text: string,
 ): { head: string; tail: string; isFailure: boolean } => {
-  const match = /^(.*?)( (?:completed|failed|finished|was stopped|stopped|was killed|killed|timed out)\b.*)$/.exec(
-    text,
-  )
+  // A quoted name ends the head, so a status word inside it (`"Fix finished tests"`) stays there.
+  const ending = ' (?:completed|failed|finished|was stopped|stopped|was killed|killed|timed out)\\b.*'
+  const match = new RegExp(`^(.*")(${ending})$`).exec(text) ?? new RegExp(`^(.*?)(${ending})$`).exec(text)
 
   if (match === null) {
     return { head: text, tail: '', isFailure: false }
