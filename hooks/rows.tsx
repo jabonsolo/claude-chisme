@@ -28,7 +28,6 @@ export const WINDOW_INSET = 12
 /** A run of text in a folded line, in its own colour or the line's dim. */
 export type Part = { text: string; color?: string }
 
-
 // Rows the bar's text holds; its Box clips it to the body's height.
 const BAR_ROWS = 400
 
