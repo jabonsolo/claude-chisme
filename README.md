@@ -8,9 +8,9 @@ Long sessions read like a conversation: your prompts and Claude's replies are bu
 
 | A file change, its diff opened | The typing bubble |
 | --- | --- |
-| ![A diff chip opened under a prompt](docs/diff.png) | ![The typing bubble while Claude writes](docs/typing.png) |
+| ![A diff chip opened under a prompt](docs/diff-chip.png) | ![The typing bubble while Claude writes](docs/typing.png) |
 | **A Mermaid block drawn as its diagram** | **The settings pane, on a light base** |
-| ![A reply with a CI pipeline flowchart drawn in box-drawing characters](docs/mermaid.png) | ![The /chisme settings pane beside the transcript, with a sample chat in light colours: logo, prompt, diff chip, a subagent notice, typing bubble, and a reply with code and a table](docs/pane-sample-light.png) |
+| ![A reply with a CI pipeline flowchart drawn in box-drawing characters](docs/mermaid.png) | ![The /chisme settings pane beside the transcript, with a sample chat in light colours: logo, prompt, diff chip, a subagent notice, typing bubble, and a reply with code and a table](docs/pane-turn-light.png) |
 
 ## Installing
 
@@ -54,7 +54,7 @@ To run it from a copy of this folder instead, start Claude Code with `claude --p
 - Where a message came from: one sent from your phone (Remote Control), Slack or a plugin as you is your bubble, labelled `You · remote` and the like; one from another session, a channel, a coordinator or a plugin is a left bubble under its sender's name; a scheduled prompt is a `↻ scheduled` notification. Claude Code draws a phone prompt's row as typed here, so the mod remembers the text of prompts that arrive over Remote Control and labels the row that matches; the same text typed here later is labelled remote too.
 - Tool calls and subagent runs: once finished they draw nothing, and their output is hidden; the chat shows only the conversation. Running calls keep the normal row, and ctrl+o shows everything. A failed or interrupted call, and a run of calls with a failed or denied one (or with other rows in it), fold into one notification line on a thin teal bar (`▎`) over a tinted fill, with what failed or wasn't run in amber (`› ⚙ Read · Bash · 1 not run or failed`); a click opens it (`⌄`) and closes it again. Opened, a run lists its calls one per line (`› ✓ Bash · npm test`, `✗` failed, `⊘` interrupted), and a click on a call (or on a single failed call's line) opens a small framed window, 10 lines tall: the command highlighted as shell, then the output. A Read shows the file highlighted by its type, from the line it started at; Bash output stays plain. A transcript row can't scroll, so `▲` `▼` under the window page through a longer output. With **Tool calls** set to `compact`, each finished call is one dim line instead (`⚙ Bash · npm test`), and a folded run keeps its icon (`› ⚙ Read ×2 · Grep`), and a subagent run is a `◆` bubble under a nickname by role, numbered per type (`◆ The Snoop · Explore`, `◆ The Snoop 2 · Explore`).
 - Subagent hand-backs (the message a finished subagent sends back to Claude) draw nothing; ctrl+o shows them.
-- File changes: a finished Edit, Write or NotebookEdit folds into its diff chip on a thin teal bar (`› ✎ …/hooks/register.tsx +12 −4`, `+40 new` for a new file); a click opens the diff, added lines green and removed ones red.
+- File changes: a finished Edit, Write or NotebookEdit folds into its diff chip on a thin teal bar over a tinted fill (`› ✎ …/hooks/register.tsx +12 −4`, `+40 new` for a new file); a click opens the diff, added lines green and removed ones red.
 - Notifications: a background task's notice and a slash command's output draw on the left, in line with the bubbles, on a thin slate grey bar (`▎`) over a tinted fill (`▎ Background command completed`). A notice is one line: what ran, then how it ended (a subagent's notice starts with the agent's avatar and names its nickname: `◆ The Snoop · Answer 2+2 finished`), dim, or amber for a non-zero exit or a failed task. A command's output keeps its markdown, and its code blocks are highlighted and numbered like Claude's. A failed command keeps the normal row.
 - AskUserQuestion: a small Claude bubble above Claude Code's own question dialog (`A question for you, below:`); the questions and choices stay Claude Code's.
 - The welcome logo sits in a Claude card, its name in the top border. Claude wears the sombrero and bigote picked with `/chisme`, and is plain with both `ninguno`.
@@ -105,7 +105,7 @@ It changes only what the terminal draws: what the model reads and what the trans
 
 ## Themes
 
-A theme sets the bubbles' colours, fills, avatars and names, the border style, whether bubbles sit raised, the code, notice, tool, warning and diff colours, the spinner's words, and a bubble style of its own. Layout settings (side, width, folding, tool rows) stay as `/config` has them. The chosen theme is kept across sessions; rows redraw in it at once.
+A theme sets the bubbles' colours, fills, avatars and names, the border style, whether bubbles sit raised, the code, notice, tool, warning and diff colours, the notices' fill, the spinner's words, and a bubble style of its own. Layout settings (side, width, folding, tool rows) stay as `/config` has them. The chosen theme is kept across sessions; rows redraw in it at once.
 
 ![The same reply in six themes: classic, neon, sakura, frost, phosphor and irc](docs/theme-grid.png)
 
