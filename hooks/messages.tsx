@@ -1,3 +1,4 @@
+import type { PromptOrigin } from 'claude-code'
 import { atom, read, update } from 'claude-code'
 
 import { bubble } from './bubbles'
@@ -6,7 +7,17 @@ import { foldText, formatClock, formatDuration } from './format'
 import { ASSISTANT_SHARE, AVATAR_COLUMNS, USER_SHARE, bubbleWidth, chatColumns } from './layout'
 import { shownText } from './links'
 import { FALLBACK_ROLE, isAgentHead, subagentHead } from './nicknames'
-import { addHandback, addRemote, handbackReport, isHandbackText, isRemoteText, originView, viaLabel } from './origins'
+import {
+  addHandback,
+  addOwnPrompt,
+  addRemote,
+  handbackReport,
+  isHandbackText,
+  isOwnPrompt,
+  isRemoteText,
+  originView,
+  viaLabel,
+} from './origins'
 import { BUBBLE_INSET, WINDOW_INSET, notification, segmentsBody, urlLabelMax } from './rows'
 import { measureText, splitSegments } from './segments'
 import { addStamp, isStamped, stampLabel } from './stamps'
@@ -15,11 +26,15 @@ import type { Context, On } from './state'
 import { noticeParts } from './window'
 
 // Shared state: the same plugin and key name the same value in every file.
+// Prompts typed or sent as yours: the ones a resume replays unstamped.
+const OWN_KINDS: ReadonlySet<PromptOrigin['kind']> = new Set(['composer', 'sdk', 'bridge'])
+
 const isOff = atom({ plugin: 'chisme', key: 'isOff' } as const, false)
 const stamps = atom({ plugin: 'chisme', key: 'stamps' } as const, {})
 const remoteTexts = atom({ plugin: 'chisme', key: 'remote' } as const, [] as string[])
 const agents = atom({ plugin: 'chisme', key: 'agents' } as const, {} as Record<string, string>)
 const handbacks = atom({ plugin: 'chisme', key: 'handbacks' } as const, [] as string[])
+const ownPrompts = atom({ plugin: 'chisme', key: 'ownPrompts' } as const, [] as string[])
 
 // Rows drawn this soon after a (re)load are old turns: their end time is unknown.
 const LOAD_SETTLE_MS = 5000
@@ -57,6 +72,12 @@ export function registerMessages(on: On, context: Context) {
       await update($, remoteTexts, held => addRemote(held, e.text), { lasts: 'transcript' })
     }
 
+    // Your own prompt: a resume replays its row unstamped (`unclassified`, no
+    // sender), like a teammate's block or an idle notice; its key tells it apart.
+    if (OWN_KINDS.has(e.origin.kind) && e.text.trim() !== '') {
+      await update($, ownPrompts, held => addOwnPrompt(held, e.text), { lasts: 'transcript' })
+    }
+
     // A subagent's hand-back reaches its row as the report alone, under the
     // same `peer` origin as another session's message: its report is kept to
     // tell the two apart.
@@ -73,11 +94,16 @@ export function registerMessages(on: On, context: Context) {
     'ui.render',
     { component: 'UserMessage', surface: 'terminal' },
     async ($, e, next) => {
+      const isStoredOwn =
+        e.props.origin.kind === 'unclassified' &&
+        e.props.from === undefined &&
+        isOwnPrompt(await read($, ownPrompts), e.props.text)
       const isRemote =
-        e.props.origin.kind === 'composer' && isRemoteText(await read($, remoteTexts), e.props.text)
+        (e.props.origin.kind === 'composer' || isStoredOwn) && isRemoteText(await read($, remoteTexts), e.props.text)
       const isHandback =
         e.props.origin.kind === 'peer' && isHandbackText(await read($, handbacks), e.props.text)
-      const view = originView(isRemote ? { kind: 'bridge' } : e.props.origin, e.props.from, isHandback)
+      const origin = isRemote ? { kind: 'bridge' as const } : isStoredOwn ? { kind: 'composer' as const } : e.props.origin
+      const view = originView(origin, e.props.from, isHandback)
 
       if (view.place === 'engine' || e.props.isExpanded || (await read($, isOff))) {
         return next(e)

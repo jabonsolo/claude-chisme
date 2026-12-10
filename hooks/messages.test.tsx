@@ -258,6 +258,32 @@ test('a teammate message draws as a bubble with its name', async ($, on) => {
   await ui.unmount()
 })
 
+test('a prompt you sent keeps its bubble when a resume replays it unstamped', async ($, on) => {
+  engineDraws(on)
+  on('prompt.submit', ($, e) => ({ text: e.text }))
+  await $.prompt.submit({ text: 'fix the  CI job', wait: false, origin: { kind: 'composer' } })
+  const stored = { ...USER.props, origin: { kind: 'unclassified' } } as const
+
+  const resumed = await $.ui.mount({ ...USER, props: stored })
+  expect(await resumed.find({ type: 'Text', text: /You $/ })).toBeTruthy()
+  await resumed.unmount()
+
+  // An idle notice or a teammate block naming no sender has the same shape.
+  const notice = await $.ui.mount({ ...USER, requestId: 'msg-7', props: { ...stored, text: 'teammate idle' } })
+  expect(await notice.find({ type: 'Text', text: 'engine' })).toBeTruthy()
+  await notice.unmount()
+})
+
+test('a phone prompt replayed by a resume keeps its remote label', async ($, on) => {
+  engineDraws(on)
+  on('prompt.submit', ($, e) => ({ text: e.text }))
+  await $.prompt.submit({ text: 'phone test', wait: false, origin: { kind: 'bridge' } })
+
+  const ui = await $.ui.mount({ ...USER, props: { ...USER.props, text: 'phone test', origin: { kind: 'unclassified' } } })
+  expect(await ui.find({ type: 'Text', text: /You · remote $/ })).toBeTruthy()
+  await ui.unmount()
+})
+
 test('a live turn ends in a time footer, an old one shows its length', async ($, on) => {
   engineDraws(on)
   on('command.register', () => ({ value: { command: 'chisme' } }))

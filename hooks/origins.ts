@@ -92,13 +92,37 @@ export const addRemote = (held: readonly string[], text: string): string[] =>
 /** Whether a row's text is a prompt that came over the Remote Control bridge. */
 export const isRemoteText = (held: readonly string[], text: string): boolean => held.includes(text.trim())
 
+const collapse = (text: string): string => text.replace(/\s+/g, ' ').trim()
+
+// Your own prompts remembered, as keys, for matching their rows after a resume.
+const MAX_OWN = 300
+
+/** A short key for a prompt's text, whitespace collapsed: FNV-1a, 32 bits, in hex. */
+export const promptKey = (text: string): string => {
+  let hash = 0x811c9dc5
+
+  for (const char of collapse(text)) {
+    hash = Math.imul(hash ^ (char.codePointAt(0) ?? 0), 0x01000193) >>> 0
+  }
+
+  return hash.toString(16).padStart(8, '0')
+}
+
+/** The remembered prompt keys with `text`'s added, newest last, each once. */
+export const addOwnPrompt = (held: readonly string[], text: string): string[] => {
+  const key = promptKey(text)
+
+  return [...held.filter(each => each !== key), key].slice(-MAX_OWN)
+}
+
+/** Whether a row's text is a prompt you sent in this conversation. */
+export const isOwnPrompt = (held: readonly string[], text: string): boolean => held.includes(promptKey(text))
+
 // Hand-backs remembered for matching their rows; older ones have long been drawn.
 const MAX_HANDBACKS = 50
 const HANDBACK = '[Subagent hand-back]'
 const REPORT_START = 'The report follows:'
 const REPORT_END = '</agent-message>'
-
-const collapse = (text: string): string => text.replace(/\s+/g, ' ').trim()
 
 /**
  * The report a subagent's hand-back carries, whitespace collapsed, from the

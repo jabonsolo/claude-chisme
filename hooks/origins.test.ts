@@ -1,6 +1,15 @@
 import { expect, test } from 'claude-code/testing'
 
-import { addHandback, handbackReport, isHandbackText, originView, viaLabel } from './origins'
+import {
+  addHandback,
+  addOwnPrompt,
+  handbackReport,
+  isHandbackText,
+  isOwnPrompt,
+  originView,
+  promptKey,
+  viaLabel,
+} from './origins'
 import { HANDBACK_TEXT } from './test-kit'
 
 test('a hand-back report is read from its framing, and matched with whitespace collapsed', () => {
@@ -11,6 +20,16 @@ test('a hand-back report is read from its framing, and matched with whitespace c
   expect(isHandbackText(held, 'Verdict: approve.\nTwo nits, both optional.\n')).toBe(true)
   expect(isHandbackText(held, 'Verdict: approve.')).toBe(false)
   expect(addHandback(Array.from({ length: 50 }, (_, i) => `r${i}`), 'new')).toHaveLength(50)
+})
+
+test('your prompts are kept as keys, matched with whitespace collapsed', () => {
+  const held = addOwnPrompt(addOwnPrompt([], 'fix the\n CI job'), 'ship it')
+
+  expect(promptKey('fix the CI job')).toMatch(/^[0-9a-f]{8}$/)
+  expect(isOwnPrompt(held, ' fix the CI   job ')).toBe(true)
+  expect(isOwnPrompt(held, 'teammate idle')).toBe(false)
+  expect(addOwnPrompt(held, 'fix the CI job')).toEqual([promptKey('ship it'), promptKey('fix the CI job')])
+  expect(Array.from({ length: 400 }, (_, n) => `p${n}`).reduce(addOwnPrompt, [] as string[])).toHaveLength(300)
 })
 
 test('each message source finds its place', () => {
